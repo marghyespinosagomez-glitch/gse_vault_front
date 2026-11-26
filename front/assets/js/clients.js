@@ -5,7 +5,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
     const currentUser = JSON.parse(sessionStorage.getItem(USER_KEY) || '{}');
-    console.log('currentUser:', currentUser);
 
     const modalAlert = document.getElementById('modal-alert');
     const searchInput = document.getElementById('search-input');
@@ -85,7 +84,6 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const path = currentUser.rol === 'cliente' ? '/clients/by-uuid' : '/clients/by-role?rol=cliente';
             const data = await apiFetch(path, { method: 'GET' });
-            console.log('data recibida en el front:', data);
             return Array.isArray(data.clientes) ? data.clientes : [];
         } catch (error) {
             showResultModal(`No se pudo cargar la lista de clientes: ${error.message}`, 'danger', 'Error al cargar clientes');

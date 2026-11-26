@@ -21,7 +21,7 @@ const externalPost = async (path, body, externalToken) => {
     } catch {
         data = { message: raw };
     }
-    console.log(`[keys proxy] POST ${path} ->`, response.status, raw);
+    console.log(`[keys proxy] POST ${path} ->`, response.status);
     return { status: response.status, ok: response.ok, data };
 };
 
@@ -37,7 +37,7 @@ const externalGet = async (path, externalToken) => {
     } catch {
         data = { message: raw };
     }
-    console.log(`[keys proxy] GET ${path} ->`, response.status, raw);
+    console.log(`[keys proxy] GET ${path} ->`, response.status);
     return { status: response.status, ok: response.ok, data };
 };
 
@@ -105,7 +105,6 @@ const createKey = async (req, res) => {
         payload.dynamic = Boolean(dynamic);
         if (main !== undefined) payload.main = Boolean(main);
 
-        console.log('[keys proxy] createKey payload:', payload);
         const { status, ok, data } = await externalPost('/createKey', payload, externalToken);
 
         // El servicio externo puede responder 200 con success:false o con un campo error

@@ -15,7 +15,6 @@ const ALL_CLIENTS_CACHE_KEY = 'gse_vault_all_clients_cache';
 const saveSession = (token, user) => {
     sessionStorage.setItem(TOKEN_KEY, token);
     sessionStorage.setItem(USER_KEY, JSON.stringify(user));
-    console.log('Sesion guardada en sessionStorage:', { token, user });
 };
 
 const getToken = () => sessionStorage.getItem(TOKEN_KEY);

@@ -73,7 +73,6 @@ const login = async (req, res) => {
         // Solo un admin sin visual puede crear/editar; el admin visual solo lee
         const canManage = isAdminRole && !visual;
 
-        console.log('externalData::: ', externalData)
         // uuid, rol y visual viajan en el JWT para poder autorizar sin confiar en el body del front
         // Las llaves se consultan siempre por el uuid del cliente, no por idClient
         const token = generateToken({

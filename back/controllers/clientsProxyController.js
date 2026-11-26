@@ -7,7 +7,6 @@ const createClient = async (req, res) => {
     try {
         // Schema real esperado por el servicio externo
         const externalToken = crypto.decrypt(req.user.ts);
-        console.log('externalToken (proxy):', externalToken);
         const { uuid, email, nameApp, typeAuth, pass, rol, visual } = req.body;
 
         const payload = { uuid, email, nameApp, typeAuth, pass, rol };
@@ -32,7 +31,6 @@ const createClient = async (req, res) => {
 const getAllClients = async (req, res) => {
     try {
         const externalToken = crypto.decrypt(req.user.ts);
-        console.log('externalToken (proxy):', externalToken);
         const response = await fetch(`${EXTERNAL_CLIENTS_BASE_URL}/getAllClients`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'token-gse': externalToken },
@@ -40,7 +38,6 @@ const getAllClients = async (req, res) => {
         });
 
         const data = await response.json().catch(() => ({}));
-        console.log('data (proxy):', data);
         const clientesLimpios = Array.isArray(data.clientes)
             ? data.clientes.map(({ pass, keyToken, ...safe }) => safe)
             : data;
@@ -69,7 +66,6 @@ const getClientsByRole = async (req, res) => {
         });
 
         const data = await response.json().catch(() => ({}));
-        console.log('data getClientByRol (proxy):', data);
         // El servicio externo no siempre usa el mismo nombre para el arreglo de clientes
         const rawList = data.clientes || data.clients || (Array.isArray(data) ? data : []);
         const clientesLimpios = Array.isArray(rawList)
@@ -99,7 +95,6 @@ const getClientByUuid = async (req, res) => {
         });
 
         const data = await response.json().catch(() => ({}));
-        console.log('data getClientByUuid (proxy):', data);
         // El servicio externo puede devolver el cliente suelto o dentro de client/cliente
         const client = data.client || data.cliente || (Array.isArray(data.clientes) ? data.clientes[0] : null) || data;
         const { pass, keyToken, ...safeClient } = client || {};
@@ -113,8 +108,6 @@ const getClientByUuid = async (req, res) => {
 const updateClients = async (req, res) => {
     try {
         const externalToken = crypto.decrypt(req.user.ts);
-        console.log('externalToken (proxy):', externalToken);
-        console.log('req.body:', req.body);
         const { uuid, nameApp, typeAuth} = req.body;
         const response = await fetch(`${EXTERNAL_CLIENTS_BASE_URL}/updateClient`, {
             method: 'POST',
@@ -123,7 +116,6 @@ const updateClients = async (req, res) => {
         });
 
         const data = await response.json().catch(() => ({}));
-        console.log('data (proxy):', data);
         return res.status(response.status).json(data);
     } catch (error) {
         console.error('Error en updateClients (proxy):', error);

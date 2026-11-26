@@ -302,7 +302,6 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const query = idClient ? `?idClient=${encodeURIComponent(idClient)}` : '';
             const data = await apiFetch(`/keys/list${query}`, { method: 'GET' });
-            console.log('Respuesta de /keys/list:', data);
             return Array.isArray(data.keys) ? data.keys : [];
         } catch (error) {
             showResultModal(`No se pudo cargar la lista de llaves: ${error.message}`, 'danger', 'Error al cargar llaves');
@@ -416,7 +415,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             const data = await apiFetch('/keys/create', { method: 'POST', body: JSON.stringify(payload) });
-            console.log('Respuesta de /keys/create:', data);
             closeModal();
 
             keys = await fetchKeys();
