@@ -93,7 +93,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function formatDate(value) {
         if (!value) return '-';
         const date = parseFlexibleDate(value);
-        return date ? date.toLocaleString('es-CO') : escapeHtml(value);
+        if (!date) return escapeHtml(value);
+        // Fecha y hora en dos lineas cortas: 20/11/2026 y 05:00
+        const dia = date.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const hora = date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+        return `${dia}<br><span class="text-muted">${hora}</span>`;
     }
 
     function toIsoOrUndefined(value) {
@@ -156,8 +160,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function accionesDeLlave(key) {
         const partes = [];
+        // Ver la llave: solo quien puede (el vault vuelve a revisar el permiso y lo audita)
+        if ((key.tieneLlave || key.pvkey) && !isViewOnly) {
+            partes.push(`<button type="button" class="btn-key" data-action="view-key">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3"></path>
+                    </svg>
+                    Ver llave
+                </button>`);
+        }
         if (solicitudPendiente(key)) {
-            partes.push('<span class="badge-typeauth other">Eliminación solicitada</span>');
+            partes.push('<span class="badge-typeauth other">Eliminación pendiente</span>');
             if (isAdmin) {
                 partes.push('<button type="button" class="btn-key btn-aprobar" data-action="approve-delete">Aprobar</button>');
                 partes.push('<button type="button" class="btn-key btn-rechazar" data-action="reject-delete">Rechazar</button>');
@@ -316,23 +330,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const accionesCell = `<td class="acciones-llave">${accionesDeLlave(key)}</td>`;
 
             tr.innerHTML = `
-                <td class="client-name mono">${escapeHtml(key.uuid || '-')}</td>
+                <td class="client-name mono uuid-corto" title="${escapeHtml(key.uuid || '')}">${escapeHtml(key.uuid ? key.uuid.slice(0, 8) + '…' : '-')}</td>
                 ${clientCell}
                 <td><span class="badge-typeauth ${key.algorithm === 'AES' ? 'auth' : 'simple'}">${escapeHtml(key.algorithm || '-')}</span></td>
                 <td><span class="badge-typeauth ${isDynamic ? 'other' : 'simple'}">${isDynamic ? 'Dinámica' : 'Estática'}</span>${key.main ? ' <span class="badge-admin">Principal</span>' : ''}</td>
                 <td><span class="badge-typeauth ${status.variant}">${escapeHtml(status.label)}</span></td>
                 <td>${formatDate(getCreatedAt(key))}</td>
-                <td>
-                    ${(key.tieneLlave || key.pvkey) && !isViewOnly
-                    ? `<button type="button" class="btn-key" data-action="view-key">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3"></path>
-                            </svg>
-                            Ver llave
-                        </button>`
-                    : `<span class="text-muted">${key.tieneLlave ? 'Solo lectura' : 'Sin llave'}</span>`}
-                </td>
             `;
             tr.insertAdjacentHTML('beforeend', accionesCell);
             // Solo se guarda el uuid: la llave se pide al abrir el modal

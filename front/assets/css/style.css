@@ -991,3 +991,40 @@ select.form-control {
 .opciones-clave .form-check {
     margin: 2px 0;
 }
+
+/* Pantalla de llaves: tiene mas columnas que las demas */
+.pagina-llaves {
+    max-width: 1180px;
+}
+
+/* La tabla nunca se sale de su tarjeta: si no cabe, se desplaza dentro de ella */
+.table-card {
+    overflow-x: auto;
+}
+
+.pagina-llaves .clients-table thead th,
+.pagina-llaves .clients-table tbody td {
+    padding: 12px 14px;
+}
+
+.pagina-llaves .clients-table thead th {
+    white-space: nowrap;
+}
+
+/* UUID corto (completo al pasar el mouse) */
+.uuid-corto {
+    white-space: nowrap;
+    cursor: help;
+}
+
+.acciones-flex .badge-typeauth {
+    white-space: nowrap;
+}
+
+.acciones-llave .btn-key {
+    white-space: nowrap;
+}
+
+.acciones-flex {
+    max-width: 260px;
+}
