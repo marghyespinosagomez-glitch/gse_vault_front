@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>¿Olvidaste tu contraseña? - GSE Vault</title>
+    <link rel="stylesheet" href="./assets/css/style.css" />
+</head>
+<body>
+    <div class="appHeader">
+        <div class="pageTitle">GSE Vault</div>
+    </div>
+
+    <div class="page-wrapper">
+        <div class="card">
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <div class="icon-circle">GV</div>
+                    <h1 class="heading">¿Olvidaste tu contraseña?</h1>
+                    <p class="subtitle">Te enviaremos un enlace para crear una nueva</p>
+                </div>
+
+                <div id="alert-box" class="alert alert-danger"></div>
+
+                <div id="ok-box" class="alert alert-success"></div>
+
+                <form id="olvide-form" novalidate>
+                    <div class="form-group">
+                        <label class="form-label" for="email">Correo de tu cuenta</label>
+                        <input type="email" id="email" class="form-control" placeholder="tu@correo.com" autocomplete="username" />
+                    </div>
+                    <button type="submit" id="btn-enviar" class="btn btn-primary">Enviar enlace</button>
+                </form>
+                <p class="link-cuenta"><a href="./login.html">Volver a iniciar sesión</a></p>
+            </div>
+        </div>
+    </div>
+
+    <script src="./assets/js/config.js"></script>
+    <script src="./assets/js/olvide.js"></script>
+</body>
+</html>

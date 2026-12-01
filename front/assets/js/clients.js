@@ -76,17 +76,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     passInput.addEventListener('input', updatePasswordRequirements);
 
-    // ---------- Opcion: que el vault genere la contraseña ----------
-    const generarCheckbox = document.getElementById('client-pass-generar');
-    function syncGenerar() {
-        const generar = generarCheckbox.checked;
-        passInput.disabled = generar;
-        passInput.required = !generar;
-        if (generar) passInput.value = '';
-        passRequirements.style.display = generar ? 'none' : '';
+    // ---------- Como se da la contraseña: enlace por correo, generada o escrita ----------
+    const opcionesClave = document.querySelector('.opciones-clave');
+    const modoClave = () => (document.querySelector('input[name="modo-clave"]:checked') || {}).value || 'invitar';
+    function syncModoClave() {
+        const escribir = modoClave() === 'escribir';
+        passInput.style.display = escribir ? '' : 'none';
+        passInput.disabled = !escribir;
+        passInput.required = escribir;
+        if (!escribir) passInput.value = '';
+        passRequirements.style.display = escribir ? '' : 'none';
         updatePasswordRequirements();
     }
-    generarCheckbox.addEventListener('change', syncGenerar);
+    opcionesClave.addEventListener('change', syncModoClave);
 
     let clients = [];
 
@@ -265,10 +267,12 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             passRequirements.style.display = '';
         }
-        // La opcion de generar solo aplica al crear
-        generarCheckbox.checked = false;
-        generarCheckbox.disabled = isEdit || readOnly;
-        generarCheckbox.closest('.form-check').style.display = isEdit ? 'none' : '';
+        // Las opciones de contraseña solo aplican al crear
+        opcionesClave.style.display = isEdit ? 'none' : '';
+        if (!isEdit) {
+            document.querySelector('input[name="modo-clave"][value="invitar"]').checked = true;
+            syncModoClave();
+        }
 
 
         // En modo solo lectura no se puede guardar nada: el boton de enviar no debe aparecer
@@ -328,15 +332,15 @@ document.addEventListener('DOMContentLoaded', () => {
             submitBtn.disabled = false;
             return;
         }
-        const generar = generarCheckbox.checked;
-        if (!generar && !PASSWORD_REGEX.test(pass)) {
+        const modo = modoClave();
+        if (modo === 'escribir' && !PASSWORD_REGEX.test(pass)) {
             showAlert(modalAlert, 'La contraseña debe tener entre 12 y 128 caracteres, con mayúscula, minúscula, número y símbolo');
             submitBtn.disabled = false;
             return;
         }
 
         submitBtn.textContent = 'Creando...';
-        const clientData = { uuid: crypto.randomUUID(), email, nameApp, typeAuth, ...(generar ? { generarPass: true } : { pass }), rol };
+        const clientData = { uuid: crypto.randomUUID(), email, nameApp, typeAuth, ...(modo === 'invitar' ? { invitar: true } : modo === 'generar' ? { generarPass: true } : { pass }), rol };
         let newClient = { uuid: clientData.uuid, email, nameApp, typeAuth, rol };
         let synced = false;
         let syncError = '';
@@ -378,6 +382,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (synced) {
             if (contrasenaGenerada) mostrarContrasenaGenerada(contrasenaGenerada, nameApp);
+            else if (modo === 'invitar') showResultModal(`El cliente ${nameApp} se creó. Le enviamos a ${email} un enlace para crear su contraseña (vence en 72 horas).`, 'success', 'Usuario creado');
             else showResultModal(`El cliente ${nameApp} se creó correctamente.`, 'success', 'Cliente creado');
         } else {
             showResultModal(

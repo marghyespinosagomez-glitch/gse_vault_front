@@ -106,10 +106,20 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="client-pass">Contraseña</label>
-                    <label class="form-check">
-                        <input type="checkbox" id="client-pass-generar" />
-                        Generar una contraseña segura automáticamente
-                    </label>
+                    <div class="opciones-clave">
+                        <label class="form-check">
+                            <input type="radio" name="modo-clave" value="invitar" checked />
+                            Enviarle un enlace para que cree su contraseña (recomendado)
+                        </label>
+                        <label class="form-check">
+                            <input type="radio" name="modo-clave" value="generar" />
+                            Generar una contraseña segura y mostrármela
+                        </label>
+                        <label class="form-check">
+                            <input type="radio" name="modo-clave" value="escribir" />
+                            Escribir la contraseña
+                        </label>
+                    </div>
                     <input type="password" id="client-pass" class="form-control" placeholder="Mínimo 12 caracteres"
                         autocomplete="new-password" />
                     <ul id="client-pass-requirements" class="password-requirements">

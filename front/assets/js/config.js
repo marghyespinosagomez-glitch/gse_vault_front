@@ -123,6 +123,112 @@ const bestSimilarityAmong = (query, values) => {
 };
 
 // ---------- Modal de resultado reutilizable (exito / error) ----------
+// ---------- Reglas de contraseña (las mismas que revisa el vault) ----------
+const EMAIL_REGEX_GLOBAL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PASSWORD_REGEX_GLOBAL = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]).{12,128}$/;
+const PASSWORD_RULES_GLOBAL = {
+    length: (v) => v.length >= 12 && v.length <= 128,
+    upper: (v) => /[A-Z]/.test(v),
+    lower: (v) => /[a-z]/.test(v),
+    number: (v) => /\d/.test(v),
+    symbol: (v) => /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(v)
+};
+
+// Marca en verde/rojo cada requisito de la lista <ul> segun lo escrito
+const marcarRequisitos = (lista, valor) => {
+    lista.querySelectorAll('li[data-rule]').forEach((li) => {
+        const ok = PASSWORD_RULES_GLOBAL[li.dataset.rule](valor);
+        li.classList.toggle('req-ok', ok);
+        li.classList.toggle('req-fail', !ok);
+    });
+};
+
+// ---------- "Cambiar contraseña" en el menu lateral de las paginas con sesion ----------
+const abrirCambioContrasena = () => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay show';
+    overlay.innerHTML = `
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 class="modal-title">Cambiar contraseña</h2>
+                <button type="button" class="modal-close" data-action="close">&times;</button>
+            </div>
+            <div class="alert alert-danger cc-alerta"></div>
+            <form novalidate>
+                <div class="form-group">
+                    <label class="form-label" for="cc-actual">Contraseña actual</label>
+                    <input type="password" id="cc-actual" class="form-control" autocomplete="current-password" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="cc-nueva">Contraseña nueva</label>
+                    <input type="password" id="cc-nueva" class="form-control" placeholder="Mínimo 12 caracteres" autocomplete="new-password" />
+                    <ul class="password-requirements cc-requisitos">
+                        <li data-rule="length">12 a 128 caracteres</li>
+                        <li data-rule="upper">Una mayúscula</li>
+                        <li data-rule="lower">Una minúscula</li>
+                        <li data-rule="number">Un número</li>
+                        <li data-rule="symbol">Un símbolo</li>
+                        <li class="req-nota">Sin tu correo, tu nombre ni palabras comunes</li>
+                    </ul>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="cc-confirmar">Repite la contraseña nueva</label>
+                    <input type="password" id="cc-confirmar" class="form-control" autocomplete="new-password" />
+                </div>
+                <button type="submit" class="btn btn-primary">Cambiar contraseña</button>
+            </form>
+        </div>`;
+    const alerta = overlay.querySelector('.cc-alerta');
+    const nueva = overlay.querySelector('#cc-nueva');
+    const boton = overlay.querySelector('button[type="submit"]');
+    nueva.addEventListener('input', () => marcarRequisitos(overlay.querySelector('.cc-requisitos'), nueva.value));
+    const cerrar = () => overlay.remove();
+    overlay.querySelector('[data-action="close"]').addEventListener('click', cerrar);
+    overlay.querySelector('form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        hideAlert(alerta);
+        const actual = overlay.querySelector('#cc-actual').value;
+        const confirmar = overlay.querySelector('#cc-confirmar').value;
+        if (!actual) return showAlert(alerta, 'Escribe tu contraseña actual');
+        if (!PASSWORD_REGEX_GLOBAL.test(nueva.value)) return showAlert(alerta, 'La contraseña nueva debe tener entre 12 y 128 caracteres, con mayúscula, minúscula, número y símbolo');
+        if (nueva.value !== confirmar) return showAlert(alerta, 'Las contraseñas nuevas no coinciden');
+        boton.disabled = true;
+        boton.textContent = 'Guardando...';
+        try {
+            await apiFetch('/cambiar-contrasena', { method: 'POST', body: JSON.stringify({ actual, nueva: nueva.value }) });
+            cerrar();
+            showResultModal('Tu contraseña fue cambiada. Te enviamos un correo de aviso.', 'success', 'Contraseña cambiada');
+        } catch (error) {
+            showAlert(alerta, error.message);
+            boton.disabled = false;
+            boton.textContent = 'Cambiar contraseña';
+        }
+    });
+    document.body.appendChild(overlay);
+    overlay.querySelector('#cc-actual').focus();
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const salir = document.getElementById('link-logout');
+    if (!salir || document.getElementById('link-cambiar-contrasena')) return;
+    const enlace = document.createElement('a');
+    enlace.href = '#';
+    enlace.id = 'link-cambiar-contrasena';
+    enlace.className = 'sidebar-link sidebar-cambiar-contrasena';
+    enlace.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        Cambiar contraseña`;
+    enlace.addEventListener('click', (event) => {
+        event.preventDefault();
+        abrirCambioContrasena();
+    });
+    salir.parentNode.insertBefore(enlace, salir);
+});
+
 // Muestra UNA vez la contraseña que genero el vault, con boton para copiarla
 const mostrarContrasenaGenerada = (clave, nombre) => {
     const overlay = document.createElement('div');
@@ -135,7 +241,7 @@ const mostrarContrasenaGenerada = (clave, nombre) => {
             </div>
             <p class="form-hint gen-para"></p>
             <div class="key-display mono"></div>
-            <p class="form-hint">Cópiala ahora: no se volverá a mostrar. También se envió al correo del usuario.</p>
+            <p class="form-hint">Cópiala ahora: no se volverá a mostrar ni se envía por correo. Entrégasela al usuario por un canal seguro.</p>
             <button type="button" class="btn btn-primary" data-action="copy">Copiar contraseña</button>
         </div>
     `;

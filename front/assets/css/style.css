@@ -954,3 +954,40 @@ select.form-control {
     background: rgba(30, 126, 52, 0.08);
     border-color: rgba(30, 126, 52, 0.3);
 }
+
+/* Enlaces bajo los formularios de cuenta (olvide, volver al login) */
+.link-cuenta {
+    margin: 16px 0 0;
+    text-align: center;
+    font-size: 0.9rem;
+}
+
+.link-cuenta a {
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.link-cuenta a:hover {
+    text-decoration: underline;
+}
+
+/* "Cambiar contraseña" queda pegado encima de "Cerrar sesion" */
+.sidebar-cambiar-contrasena {
+    margin-top: auto;
+}
+
+.sidebar-cambiar-contrasena + .sidebar-logout {
+    margin-top: 4px;
+}
+
+/* Opciones de contraseña al crear un usuario */
+.opciones-clave {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 8px;
+}
+
+.opciones-clave .form-check {
+    margin: 2px 0;
+}

@@ -1,67 +1,83 @@
-// Limite de intentos FALLIDOS de login por IP.
+// Limites por IP para las rutas publicas de cuenta (login, olvide, restablecer).
 //
-// Frena a quien prueba contraseñas contra muchos correos desde una misma conexion
-// (el bloqueo por cuenta lo hace el vault). Solo cuentan los fallos: entrar bien
-// no suma. Va aqui y no en el vault porque este back es el que ve la IP real; el
-// vault solo ve la de este back.
-//
-// Se guarda en memoria del proceso: sirve con un solo servidor. Con varios
-// servidores habria que pasarlo a Valkey.
+// Van aqui y no en el vault porque este back es el que ve la IP real; el vault
+// solo ve la de este back. Se guardan en memoria del proceso: sirve con un solo
+// servidor (con varios habria que pasarlo a Valkey).
 //
 // Configuracion (.env, opcional):
-//   LOGIN_IP_MAX_FALLOS=20      fallos permitidos por IP
+//   LOGIN_IP_MAX_FALLOS=20      fallos de login permitidos por IP
 //   LOGIN_IP_VENTANA_SEG=600    se olvidan tras este tiempo sin nuevos fallos
-//   TRUST_PROXY=1               si hay nginx u otro proxy delante (ver server.js)
+//   TRUST_PROXY=1               con nginx delante (ver server.js)
 
-const MAXIMO = Number(process.env.LOGIN_IP_MAX_FALLOS) || 20;
-const VENTANA_MS = (Number(process.env.LOGIN_IP_VENTANA_SEG) || 600) * 1000;
-const MAX_IPS = 100000; // tope de memoria
-const MENSAJE = 'Demasiados intentos fallidos desde esta conexion. Espera unos minutos e intenta de nuevo';
-
-const fallos = new Map(); // ip -> { n, hasta }
+const MAX_IPS = 100000; // tope de memoria por limite
 
 const ipDe = (req) => req.ip || (req.socket && req.socket.remoteAddress) || 'desconocida';
 
-function vigente(ip, ahora = Date.now()) {
-    const f = fallos.get(ip);
-    if (f && f.hasta <= ahora) {
-        fallos.delete(ip);
-        return null;
-    }
-    return f || null;
+// cuenta(statusCode) -> true si esa respuesta suma al contador
+function crearLimite({ maximo, ventanaSeg, cuenta, mensaje }) {
+    const registros = new Map(); // ip -> { n, hasta }
+    const ventanaMs = ventanaSeg * 1000;
+
+    const vigente = (ip, ahora = Date.now()) => {
+        const r = registros.get(ip);
+        if (r && r.hasta <= ahora) {
+            registros.delete(ip);
+            return null;
+        }
+        return r || null;
+    };
+
+    const sumar = (ip, ahora = Date.now()) => {
+        const r = vigente(ip, ahora);
+        if (r) {
+            r.n += 1;
+            r.hasta = ahora + ventanaMs;
+            return;
+        }
+        if (registros.size >= MAX_IPS) registros.delete(registros.keys().next().value);
+        registros.set(ip, { n: 1, hasta: ahora + ventanaMs });
+    };
+
+    setInterval(() => {
+        const ahora = Date.now();
+        for (const [ip, r] of registros) if (r.hasta <= ahora) registros.delete(ip);
+    }, 60 * 1000).unref();
+
+    const middleware = (req, res, next) => {
+        const ip = ipDe(req);
+        const r = vigente(ip);
+        if (r && r.n >= maximo) return res.status(429).json({ message: mensaje });
+        res.on('finish', () => {
+            if (cuenta(res.statusCode)) sumar(ip);
+        });
+        next();
+    };
+    middleware._reiniciar = () => registros.clear(); // solo para pruebas
+    return middleware;
 }
 
-function registrarFallo(ip, ahora = Date.now()) {
-    const f = vigente(ip, ahora);
-    if (f) {
-        f.n += 1;
-        f.hasta = ahora + VENTANA_MS;
-        return;
-    }
-    if (fallos.size >= MAX_IPS) fallos.delete(fallos.keys().next().value); // la mas vieja
-    fallos.set(ip, { n: 1, hasta: ahora + VENTANA_MS });
-}
+// Login: solo cuentan los fallos (401)
+const limiteLogin = crearLimite({
+    maximo: Number(process.env.LOGIN_IP_MAX_FALLOS) || 20,
+    ventanaSeg: Number(process.env.LOGIN_IP_VENTANA_SEG) || 600,
+    cuenta: (status) => status === 401,
+    mensaje: 'Demasiados intentos fallidos desde esta conexion. Espera unos minutos e intenta de nuevo',
+});
 
-// Limpieza periodica de las vencidas
-setInterval(() => {
-    const ahora = Date.now();
-    for (const [ip, f] of fallos) if (f.hasta <= ahora) fallos.delete(ip);
-}, 60 * 1000).unref();
+// "Olvide mi contraseña": cuenta cada pedido (siempre responde 200)
+const limiteOlvide = crearLimite({
+    maximo: 10,
+    ventanaSeg: 3600,
+    cuenta: () => true,
+    mensaje: 'Demasiadas solicitudes desde esta conexion. Intenta de nuevo mas tarde',
+});
 
-const limiteLogin = (req, res, next) => {
-    const ip = ipDe(req);
-    const f = vigente(ip);
-    if (f && f.n >= MAXIMO) {
-        return res.status(429).json({ message: MENSAJE });
-    }
-    // Cuenta el intento si termina en credenciales invalidas
-    res.on('finish', () => {
-        if (res.statusCode === 401) registrarFallo(ip);
-    });
-    next();
-};
+// Restablecer con enlace: cuentan los intentos con enlace no valido (400)
+const limiteRestablecer = crearLimite({
+    maximo: 10,
+    ventanaSeg: 600,
+    cuenta: (status) => status === 400,
+    mensaje: 'Demasiados intentos desde esta conexion. Espera unos minutos e intenta de nuevo',
+});
 
-// Solo para pruebas
-limiteLogin._reiniciar = () => fallos.clear();
-
-module.exports = { limiteLogin, MAXIMO, MENSAJE };
+module.exports = { crearLimite, limiteLogin, limiteOlvide, limiteRestablecer };

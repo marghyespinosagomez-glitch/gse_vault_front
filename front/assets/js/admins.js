@@ -83,17 +83,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     passInput.addEventListener('input', updatePasswordRequirements);
 
-    // ---------- Opcion: que el vault genere la contraseña ----------
-    const generarCheckbox = document.getElementById('client-pass-generar');
-    function syncGenerar() {
-        const generar = generarCheckbox.checked;
-        passInput.disabled = generar;
-        passInput.required = !generar;
-        if (generar) passInput.value = '';
-        passRequirements.style.display = generar ? 'none' : '';
+    // ---------- Como se da la contraseña: enlace por correo, generada o escrita ----------
+    const opcionesClave = document.querySelector('.opciones-clave');
+    const modoClave = () => (document.querySelector('input[name="modo-clave"]:checked') || {}).value || 'invitar';
+    function syncModoClave() {
+        const escribir = modoClave() === 'escribir';
+        passInput.style.display = escribir ? '' : 'none';
+        passInput.disabled = !escribir;
+        passInput.required = escribir;
+        if (!escribir) passInput.value = '';
+        passRequirements.style.display = escribir ? '' : 'none';
         updatePasswordRequirements();
     }
-    generarCheckbox.addEventListener('change', syncGenerar);
+    opcionesClave.addEventListener('change', syncModoClave);
 
     let admins = [];
 
@@ -254,10 +256,12 @@ document.addEventListener('DOMContentLoaded', () => {
         passInput.disabled = isEdit || readOnly;
         passInput.required = !isEdit;
 
-        // La opcion de generar solo aplica al crear
-        generarCheckbox.checked = false;
-        generarCheckbox.disabled = isEdit || readOnly;
-        generarCheckbox.closest('.form-check').style.display = isEdit ? 'none' : '';
+        // Las opciones de contraseña solo aplican al crear
+        opcionesClave.style.display = isEdit ? 'none' : '';
+        if (!isEdit) {
+            document.querySelector('input[name="modo-clave"][value="invitar"]').checked = true;
+            syncModoClave();
+        }
         adminModeSelect.disabled = isEdit || readOnly;
         if (isEdit) {
             passRequirements.style.display = 'none';
@@ -321,15 +325,15 @@ document.addEventListener('DOMContentLoaded', () => {
             submitBtn.disabled = false;
             return;
         }
-        const generar = generarCheckbox.checked;
-        if (!generar && !PASSWORD_REGEX.test(pass)) {
+        const modo = modoClave();
+        if (modo === 'escribir' && !PASSWORD_REGEX.test(pass)) {
             showAlert(modalAlert, 'La contraseña debe tener entre 12 y 128 caracteres, con mayúscula, minúscula, número y símbolo');
             submitBtn.disabled = false;
             return;
         }
 
         submitBtn.textContent = 'Creando...';
-        const clientData = { uuid: crypto.randomUUID(), email, nameApp, typeAuth, ...(generar ? { generarPass: true } : { pass }), rol, ...(visual ? { visual } : {}) };
+        const clientData = { uuid: crypto.randomUUID(), email, nameApp, typeAuth, ...(modo === 'invitar' ? { invitar: true } : modo === 'generar' ? { generarPass: true } : { pass }), rol, ...(visual ? { visual } : {}) };
         let newAdmin = { uuid: clientData.uuid, email, nameApp, typeAuth, rol, visual: Boolean(visual) };
         let synced = false;
         let syncError = '';
@@ -366,6 +370,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (synced) {
             if (contrasenaGenerada) mostrarContrasenaGenerada(contrasenaGenerada, nameApp);
+            else if (modo === 'invitar') showResultModal(`El administrador ${nameApp} se creó. Le enviamos a ${email} un enlace para crear su contraseña (vence en 72 horas).`, 'success', 'Usuario creado');
             else showResultModal(`El administrador ${nameApp} se creó correctamente.`, 'success', 'Administrador creado');
         } else {
             showResultModal(`No se pudo crear el administrador: ${syncError}`, 'danger', 'Error al crear el administrador');

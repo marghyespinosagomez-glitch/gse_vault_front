@@ -100,4 +100,57 @@ const login = async (req, res) => {
     }
 };
 
-module.exports = { login };
+// ---------- Contraseña ----------
+
+// Llama al vault y devuelve { status, data }
+const alVault = async (ruta, body, externalToken) => {
+    const response = await fetch(`${EXTERNAL_CLIENTS_BASE_URL}${ruta}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(externalToken ? { 'token-gse': externalToken } : {}) },
+        body: JSON.stringify(body)
+    });
+    return { status: response.status, data: await response.json().catch(() => ({})) };
+};
+
+const responder = (res, { status, data }, mensajeError) => {
+    if (status >= 400) return res.status(status).json({ message: data.error || data.message || mensajeError });
+    return res.status(200).json({ message: data.message });
+};
+
+// POST /olvide { email }
+const olvide = async (req, res) => {
+    try {
+        const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+        if (!email) return res.status(400).json({ message: 'Ingresa tu correo' });
+        return responder(res, await alVault('/olvideContrasena', { email }), 'No se pudo procesar la solicitud');
+    } catch (error) {
+        console.error('Error en olvide:', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
+    }
+};
+
+// POST /restablecer { token, nueva }
+const restablecer = async (req, res) => {
+    try {
+        const { token, nueva } = req.body || {};
+        return responder(res, await alVault('/restablecerContrasena', { token, nueva }), 'No se pudo restablecer la contraseña');
+    } catch (error) {
+        console.error('Error en restablecer:', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
+    }
+};
+
+// POST /cambiar-contrasena { actual, nueva } (con sesion)
+const cambiarContrasena = async (req, res) => {
+    try {
+        if (!req.user.ts) return res.status(400).json({ message: 'Este usuario no puede cambiar su contraseña desde aquí' });
+        const { actual, nueva } = req.body || {};
+        const externalToken = crypto.decrypt(req.user.ts);
+        return responder(res, await alVault('/cambiarContrasena', { actual, nueva }, externalToken), 'No se pudo cambiar la contraseña');
+    } catch (error) {
+        console.error('Error en cambiarContrasena:', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
+    }
+};
+
+module.exports = { login, olvide, restablecer, cambiarContrasena };
