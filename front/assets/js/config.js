@@ -6,18 +6,22 @@ const API_BASE_URL = 'http://localhost:3000';
 // porque el servicio externo real (127.0.0.1:3073/logic/createClient) no tiene CORS habilitado.
 const CLIENTS_STORAGE_KEY = 'gse_vault_clients';
 
-const TOKEN_KEY = 'gse_vault_token';
+// La sesion vive en el servidor (cookie httpOnly que esta pagina no puede leer).
+// Aqui solo se guardan los datos para pintar la pagina (nombre, rol), no un token.
+const TOKEN_KEY = 'gse_vault_token'; // de la version anterior: solo se borra
 const USER_KEY = 'gse_vault_user';
 // Cache de /clients/all compartida entre clientes/llaves/administradores durante la sesion
 const ALL_CLIENTS_CACHE_KEY = 'gse_vault_all_clients_cache';
 
 // sessionStorage: se borra al cerrar la pestana/navegador, a diferencia de localStorage que persiste indefinidamente
-const saveSession = (token, user) => {
-    sessionStorage.setItem(TOKEN_KEY, token);
+const saveSession = (user) => {
+    sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.setItem(USER_KEY, JSON.stringify(user));
 };
 
-const getToken = () => sessionStorage.getItem(TOKEN_KEY);
+// Si hay datos de usuario se intenta mostrar la pagina; si la sesion vencio, el back
+// responde 401 y apiFetch lleva al login
+const haySesion = () => Boolean(sessionStorage.getItem(USER_KEY));
 
 const getStoredUser = () => {
     const raw = sessionStorage.getItem(USER_KEY);
@@ -28,6 +32,17 @@ const clearSession = () => {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(ALL_CLIENTS_CACHE_KEY);
+};
+
+// Cerrar sesion: se anula en el servidor, no solo en este navegador
+const cerrarSesion = async () => {
+    try {
+        await fetch(`${API_BASE_URL}/logout`, { method: 'POST', credentials: 'include' });
+    } catch {
+        // aunque falle la red, se limpia este navegador
+    }
+    clearSession();
+    window.location.href = './login.html';
 };
 
 // Invalida la cache cuando se crea/edita un cliente para que la proxima vista traiga datos frescos
@@ -49,17 +64,22 @@ const fetchAllClientsCached = async (forceRefresh = false) => {
     return list;
 };
 
-// Llama a la API incluyendo el JWT en el header Authorization cuando existe
+// Llama a la API; el navegador envia solo la cookie de sesion (credentials: 'include')
 const apiFetch = async (path, options = {}) => {
-    const token = getToken();
     const headers = {
         'Content-Type': 'application/json',
-        ...(options.headers || {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
+        ...(options.headers || {})
     };
 
-    const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+    const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, credentials: 'include' });
     const data = await response.json().catch(() => ({}));
+
+    // Sesion vencida o cerrada en otro lado: al login con aviso
+    if (response.status === 401 && data.sesionExpirada) {
+        clearSession();
+        window.location.href = './login.html?sesion=expirada';
+        throw new Error(data.message || 'Tu sesión expiró');
+    }
 
     if (!response.ok) {
         // El servicio externo de clientes usa "error" (no "message") para describir la falla

@@ -1,0 +1,132 @@
+// Sesiones con cookie httpOnly (utils/sesiones.js, middleware/authMiddleware.js)
+// con un vault falso: no toca Dynamo, Valkey ni el correo.
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('http');
+
+// ---------- Vault falso ----------
+const llamadas = [];
+const vault = http.createServer((req, res) => {
+    let b = '';
+    req.on('data', (c) => (b += c));
+    req.on('end', () => {
+        const body = JSON.parse(b || '{}');
+        llamadas.push({ ruta: req.url, token: req.headers['token-gse'] });
+        res.setHeader('content-type', 'application/json');
+        const responder = (status, data) => { res.statusCode = status; res.end(JSON.stringify(data)); };
+        if (req.url.endsWith('/login')) {
+            if (body.pass !== 'Buena#Clave-82x') return responder(401, { success: false, error: 'Correo o contraseña incorrectos' });
+            return responder(200, { uuid: body.email === 'otra@x' ? 'u2' : 'u1', email: body.email, rol: 'cliente', tokenSession: 'gseVault|token-' + body.email });
+        }
+        if (req.url.endsWith('/getKeys')) return responder(200, { keys: [{ uuid: 'k1' }] });
+        if (req.url.endsWith('/cambiarContrasena')) return responder(200, { message: 'ok' });
+        if (req.url.endsWith('/restablecerContrasena')) return responder(200, { message: 'ok', idClient: 'u1' });
+        responder(404, {});
+    });
+});
+
+let base, srv, sesiones;
+before(async () => {
+    await new Promise((r) => vault.listen(0, '127.0.0.1', r));
+    Object.assign(process.env, {
+        EXTERNAL_CLIENTS_BASE_URL: `http://127.0.0.1:${vault.address().port}/logic`,
+        PORTAL_ORIGENES: 'http://localhost:5500',
+        LOGIN_IP_MAX_FALLOS: '1000'
+    });
+    sesiones = require('../utils/sesiones');
+    const { crearApp } = require('../app');
+    srv = await new Promise((r) => { const s = crearApp().listen(0, '127.0.0.1', () => r(s)); });
+    base = `http://127.0.0.1:${srv.address().port}`;
+});
+after(() => { srv.close(); vault.close(); });
+beforeEach(() => { sesiones._reiniciar(); llamadas.length = 0; });
+
+const pedir = async (metodo, ruta, { body, cookie, headers = {} } = {}) => {
+    const r = await fetch(base + ruta, {
+        method: metodo,
+        headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
+        body: body ? JSON.stringify(body) : undefined
+    });
+    return { status: r.status, setCookie: r.headers.get('set-cookie'), headers: r.headers, body: await r.json().catch(() => ({})) };
+};
+const cookieDe = (setCookie) => setCookie && setCookie.split(';')[0];
+const entrar = async (email = 'ana@x') => cookieDe((await pedir('POST', '/login', { body: { email, password: 'Buena#Clave-82x' } })).setCookie);
+
+test('login: la sesion va en una cookie httpOnly, Secure y SameSite=Strict; la respuesta no trae token', async () => {
+    const r = await pedir('POST', '/login', { body: { email: 'ana@x', password: 'Buena#Clave-82x' } });
+    assert.equal(r.status, 200);
+    assert.match(r.setCookie, /^gv_sesion=[A-Za-z0-9_-]{43};/);
+    assert.match(r.setCookie, /HttpOnly/);
+    assert.match(r.setCookie, /Secure/);
+    assert.match(r.setCookie, /SameSite=Strict/);
+    const texto = JSON.stringify(r.body);
+    assert.equal(r.body.token, undefined);
+    assert.ok(!texto.includes('gseVault|'), 'el token del vault no sale al navegador');
+    assert.ok(!texto.includes('"ts"'));
+    assert.equal(r.body.user.rol, 'cliente');
+});
+
+test('con la cookie se usa el portal; sin ella, 401 con sesionExpirada', async () => {
+    const cookie = await entrar();
+    const ok = await pedir('GET', '/keys/list', { cookie });
+    assert.equal(ok.status, 200);
+    assert.equal(llamadas.at(-1).token, 'gseVault|token-ana@x'); // el back usa el token del vault guardado
+    const sin = await pedir('GET', '/keys/list');
+    assert.equal(sin.status, 401);
+    assert.equal(sin.body.sesionExpirada, true);
+});
+
+test('una cookie inventada o el viejo Authorization: Bearer no sirven', async () => {
+    assert.equal((await pedir('GET', '/keys/list', { cookie: 'gv_sesion=' + 'A'.repeat(43) })).status, 401);
+    assert.equal((await pedir('GET', '/keys/list', { headers: { authorization: 'Bearer eyJhbGciOi.x.y' } })).status, 401);
+});
+
+test('cerrar sesion la anula en el servidor: la misma cookie ya no sirve', async () => {
+    const cookie = await entrar();
+    const r = await pedir('POST', '/logout', { cookie });
+    assert.equal(r.status, 200);
+    assert.match(r.setCookie, /gv_sesion=;/);
+    assert.equal((await pedir('GET', '/keys/list', { cookie })).status, 401);
+});
+
+test('vence por inactividad y por tiempo maximo', () => {
+    const t0 = Date.now();
+    const id = sesiones.crear({ uuid: 'u1' }, t0);
+    assert.ok(sesiones.leer(id, t0 + sesiones.INACTIVIDAD_MS - 1000)); // usada a tiempo: sigue
+    assert.equal(sesiones.leer(id, t0 + 2 * sesiones.INACTIVIDAD_MS), null); // sin uso: vence
+    // Aunque se use seguido, no pasa del maximo
+    const id2 = sesiones.crear({ uuid: 'u1' }, t0);
+    let t = t0;
+    while (t < t0 + sesiones.MAXIMO_MS - 60000) { t += 60000; assert.ok(sesiones.leer(id2, t)); }
+    assert.equal(sesiones.leer(id2, t0 + sesiones.MAXIMO_MS + 1000), null);
+});
+
+test('cambiar la contraseña cierra las demas sesiones de la cuenta, no la actual ni las de otros', async () => {
+    const actual = await entrar('ana@x');
+    const otroNavegador = await entrar('ana@x');
+    const otraCuenta = await entrar('otra@x');
+    const r = await pedir('POST', '/cambiar-contrasena', { cookie: actual, body: { actual: 'a', nueva: 'b' } });
+    assert.equal(r.status, 200);
+    assert.equal((await pedir('GET', '/keys/list', { cookie: actual })).status, 200);
+    assert.equal((await pedir('GET', '/keys/list', { cookie: otroNavegador })).status, 401);
+    assert.equal((await pedir('GET', '/keys/list', { cookie: otraCuenta })).status, 200);
+});
+
+test('restablecer la contraseña cierra todas las sesiones de esa cuenta', async () => {
+    const a = await entrar('ana@x');
+    const b = await entrar('ana@x');
+    assert.equal((await pedir('POST', '/restablecer', { body: { token: 't', nueva: 'n' } })).status, 200);
+    assert.equal((await pedir('GET', '/keys/list', { cookie: a })).status, 401);
+    assert.equal((await pedir('GET', '/keys/list', { cookie: b })).status, 401);
+});
+
+test('CORS: solo el portal, con credenciales; otro origen no puede hacer POST', async () => {
+    const pre = await fetch(base + '/login', { method: 'OPTIONS', headers: { origin: 'http://localhost:5500', 'access-control-request-method': 'POST' } });
+    assert.equal(pre.headers.get('access-control-allow-origin'), 'http://localhost:5500');
+    assert.equal(pre.headers.get('access-control-allow-credentials'), 'true');
+    const malo = await fetch(base + '/login', { method: 'OPTIONS', headers: { origin: 'https://sitio-malo.com', 'access-control-request-method': 'POST' } });
+    assert.notEqual(malo.headers.get('access-control-allow-origin'), 'https://sitio-malo.com');
+    const cookie = await entrar();
+    const post = await pedir('POST', '/keys/view', { cookie, body: { uuid: 'k1' }, headers: { origin: 'https://sitio-malo.com' } });
+    assert.equal(post.status, 403);
+});

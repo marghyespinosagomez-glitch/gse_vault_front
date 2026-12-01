@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     // Guard: esta pantalla requiere sesion activa
-    if (!getToken()) {
+    if (!haySesion()) {
         window.location.href = './login.html';
         return;
     }
@@ -395,8 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     linkLogout.addEventListener('click', (event) => {
         event.preventDefault();
-        clearSession();
-        window.location.href = './login.html';
+        cerrarSesion();
     });
 
     // ---------- Carga inicial: clientes reales + los creados localmente que aun no esten en la lista remota ----------

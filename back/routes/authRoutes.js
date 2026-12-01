@@ -8,6 +8,7 @@ const router = express.Router();
 
 // Primero el limite por IP: tambien protege al admin de pruebas
 router.post('/login', limiteLogin, validateLoginInput, authController.login);
+router.post('/logout', authController.logout);
 
 // Contraseña: olvide y restablecer (publicas, con limite por IP) y cambiar (con sesion)
 router.post('/olvide', limiteOlvide, authController.olvide);

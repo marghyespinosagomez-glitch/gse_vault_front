@@ -1,12 +1,12 @@
-const jwt = require('jsonwebtoken');
+const sesiones = require('../utils/sesiones');
 const { HARDCODED_ADMIN } = require('../config/hardcodedAdmin');
 const crypto = require('../utils/crypto');
 
 // Mismo servicio externo usado para el CRUD de clientes (127.0.0.1:3073)
 const EXTERNAL_CLIENTS_BASE_URL = process.env.EXTERNAL_CLIENTS_BASE_URL || 'http://127.0.0.1:3073/logic';
 
-const generateToken = (payload) =>
-    jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '1h' });
+// Abre la sesion: el navegador solo recibe la cookie httpOnly, nunca un token
+const abrirSesion = (res, usuario) => sesiones.ponerCookie(res, sesiones.crear(usuario));
 
 // POST /login
 const login = async (req, res) => {
@@ -15,7 +15,7 @@ const login = async (req, res) => {
 
         // Usuario admin quemado en el codigo: no consulta la base de datos ni el servicio externo
         if (email === HARDCODED_ADMIN.email && password === HARDCODED_ADMIN.password) {
-            const token = generateToken({
+            abrirSesion(res, {
                 id: HARDCODED_ADMIN.id,
                 email: HARDCODED_ADMIN.email,
                 name: HARDCODED_ADMIN.name,
@@ -26,7 +26,6 @@ const login = async (req, res) => {
             });
             return res.status(200).json({
                 message: 'Login exitoso',
-                token,
                 user: {
                     id: HARDCODED_ADMIN.id,
                     name: HARDCODED_ADMIN.name,
@@ -77,9 +76,9 @@ const login = async (req, res) => {
         // Solo un admin sin visual puede crear/editar; el admin visual solo lee
         const canManage = isAdminRole && !visual;
 
-        // uuid, rol y visual viajan en el JWT para poder autorizar sin confiar en el body del front
+        // uuid, rol y visual quedan en la sesion del servidor para autorizar sin confiar en el body del front
         // Las llaves se consultan siempre por el uuid del cliente, no por idClient
-        const token = generateToken({
+        abrirSesion(res, {
             email,
             name,
             role: isAdminRole ? 'admin' : 'client',
@@ -91,7 +90,6 @@ const login = async (req, res) => {
         });
         return res.status(200).json({
             message: 'Login exitoso',
-            token,
             user: { ...safeClient, email, name, rol, visual, admin: canManage }
         });
     } catch (error) {
@@ -133,7 +131,10 @@ const olvide = async (req, res) => {
 const restablecer = async (req, res) => {
     try {
         const { token, nueva } = req.body || {};
-        return responder(res, await alVault('/restablecerContrasena', { token, nueva }), 'No se pudo restablecer la contraseña');
+        const r = await alVault('/restablecerContrasena', { token, nueva });
+        // Con la contraseña nueva se cierran todas las sesiones abiertas de esa cuenta
+        if (r.status < 400 && r.data.idClient) sesiones.cerrarDeUsuario(r.data.idClient);
+        return responder(res, r, 'No se pudo restablecer la contraseña');
     } catch (error) {
         console.error('Error en restablecer:', error.message);
         return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
@@ -146,11 +147,21 @@ const cambiarContrasena = async (req, res) => {
         if (!req.user.ts) return res.status(400).json({ message: 'Este usuario no puede cambiar su contraseña desde aquí' });
         const { actual, nueva } = req.body || {};
         const externalToken = crypto.decrypt(req.user.ts);
-        return responder(res, await alVault('/cambiarContrasena', { actual, nueva }, externalToken), 'No se pudo cambiar la contraseña');
+        const r = await alVault('/cambiarContrasena', { actual, nueva }, externalToken);
+        // Se cierran las demas sesiones de la cuenta (otros navegadores); esta sigue abierta
+        if (r.status < 400) sesiones.cerrarDeUsuario(req.user.uuid, req.sesionId);
+        return responder(res, r, 'No se pudo cambiar la contraseña');
     } catch (error) {
         console.error('Error en cambiarContrasena:', error.message);
         return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
     }
 };
 
-module.exports = { login, olvide, restablecer, cambiarContrasena };
+// POST /logout: anula la sesion en el servidor (no solo en el navegador)
+const logout = (req, res) => {
+    sesiones.cerrar(sesiones.idDeCookie(req));
+    sesiones.quitarCookie(res);
+    return res.status(200).json({ message: 'Sesion cerrada' });
+};
+
+module.exports = { login, logout, olvide, restablecer, cambiarContrasena };

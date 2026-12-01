@@ -1,20 +1,16 @@
-const jwt = require('jsonwebtoken');
+const sesiones = require('../utils/sesiones');
 
-// Verifica que la peticion incluya un JWT valido en el header Authorization: Bearer <token>
+// Exige una sesion vigente (cookie httpOnly, ver utils/sesiones.js)
 const authMiddleware = (req, res, next) => {
-    try {
-        const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
-            return res.status(401).json({ message: 'Token no proporcionado' });
-        }
-
-        const token = authHeader.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded;
-        next();
-    } catch (error) {
-        return res.status(401).json({ message: 'Token invalido o expirado' });
+    const id = sesiones.idDeCookie(req);
+    const sesion = sesiones.leer(id);
+    if (!sesion) {
+        if (id) sesiones.quitarCookie(res);
+        return res.status(401).json({ message: 'Tu sesión expiró. Inicia sesión de nuevo', sesionExpirada: true });
     }
+    req.user = sesion.usuario;
+    req.sesionId = id;
+    next();
 };
 
 // Solo deja pasar a usuarios con rol 'admin'; usar despues de authMiddleware
