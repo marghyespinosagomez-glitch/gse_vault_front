@@ -14,6 +14,14 @@ const vault = http.createServer((req, res) => {
         llamadas.push({ ruta: req.url, token: req.headers['token-gse'] });
         res.setHeader('content-type', 'application/json');
         const responder = (status, data) => { res.statusCode = status; res.end(JSON.stringify(data)); };
+        if (req.url.endsWith('/login') && body.email === 'dos@x') {
+            if (body.pass !== 'Buena#Clave-82x') return responder(401, { success: false, error: 'x' });
+            return responder(200, { segundoPaso: true, reto: 'R'.repeat(43), correo: 'do***@x***', message: 'Te enviamos un código' });
+        }
+        if (req.url.endsWith('/verificarCodigo')) {
+            if (body.reto !== 'R'.repeat(43) || body.codigo !== '123456') return responder(401, { success: false, error: 'El código no es correcto' });
+            return responder(200, { uuid: 'u3', email: 'dos@x', rol: 'cliente', nameApp: 'Dos', tokenSession: 'gseVault|token-dos' });
+        }
         if (req.url.endsWith('/login')) {
             if (body.pass !== 'Buena#Clave-82x') return responder(401, { success: false, error: 'Correo o contraseña incorrectos' });
             return responder(200, { uuid: body.email === 'otra@x' ? 'u2' : 'u1', email: body.email, rol: 'cliente', tokenSession: 'gseVault|token-' + body.email });
@@ -129,4 +137,21 @@ test('CORS: solo el portal, con credenciales; otro origen no puede hacer POST', 
     const cookie = await entrar();
     const post = await pedir('POST', '/keys/view', { cookie, body: { uuid: 'k1' }, headers: { origin: 'https://sitio-malo.com' } });
     assert.equal(post.status, 403);
+});
+
+test('con codigo por correo: la contraseña sola no abre sesion; el codigo si', async () => {
+    const paso1 = await pedir('POST', '/login', { body: { email: 'dos@x', password: 'Buena#Clave-82x' } });
+    assert.equal(paso1.status, 200);
+    assert.equal(paso1.body.segundoPaso, true);
+    assert.equal(paso1.setCookie, null, 'todavia no hay cookie de sesion');
+    const malo = await pedir('POST', '/login/codigo', { body: { reto: paso1.body.reto, codigo: '000000' } });
+    assert.equal(malo.status, 401);
+    assert.equal(malo.setCookie, null);
+    const paso2 = await pedir('POST', '/login/codigo', { body: { reto: paso1.body.reto, codigo: '123456' } });
+    assert.equal(paso2.status, 200);
+    assert.match(paso2.setCookie, /^gv_sesion=/);
+    assert.equal(paso2.body.user.email, 'dos@x');
+    assert.ok(!JSON.stringify(paso2.body).includes('gseVault|'));
+    assert.equal((await pedir('GET', '/keys/list', { cookie: cookieDe(paso2.setCookie) })).status, 200);
+    assert.equal(llamadas.at(-1).token, 'gseVault|token-dos');
 });

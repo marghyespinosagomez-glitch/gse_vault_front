@@ -1028,3 +1028,18 @@ select.form-control {
 .acciones-flex {
     max-width: 260px;
 }
+
+/* Segundo paso del login: codigo por correo */
+.codigo-ayuda {
+    margin: 0 0 16px;
+    font-size: 0.9rem;
+    color: var(--color-text);
+    text-align: center;
+}
+
+.input-codigo {
+    font-size: 1.4rem;
+    letter-spacing: 0.4em;
+    text-align: center;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}

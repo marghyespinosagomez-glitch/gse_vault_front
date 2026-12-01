@@ -34,7 +34,22 @@
 
                     <button type="submit" id="btn-login" class="btn btn-primary">Iniciar sesión</button>
                 </form>
-                <p class="link-cuenta"><a href="./olvide.html">¿Olvidaste tu contraseña?</a></p>
+                <p class="link-cuenta" id="link-olvide"><a href="./olvide.html">¿Olvidaste tu contraseña?</a></p>
+
+                <!-- Segundo paso: codigo enviado al correo -->
+                <form id="codigo-form" novalidate style="display: none;">
+                    <div id="ok-box" class="alert alert-success"></div>
+                    <p class="codigo-ayuda" id="codigo-ayuda"></p>
+                    <div class="form-group">
+                        <label class="form-label" for="codigo">Código de 6 dígitos</label>
+                        <input type="text" id="codigo" class="form-control input-codigo" inputmode="numeric"
+                            autocomplete="one-time-code" maxlength="7" placeholder="000000" />
+                    </div>
+                    <button type="submit" id="btn-codigo" class="btn btn-primary">Ingresar</button>
+                    <p class="link-cuenta">
+                        <a href="#" id="link-reenviar">Reenviar código</a> &nbsp;·&nbsp; <a href="#" id="link-volver">Volver</a>
+                    </p>
+                </form>
             </div>
         </div>
     </div>

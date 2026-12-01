@@ -8,6 +8,43 @@ const EXTERNAL_CLIENTS_BASE_URL = process.env.EXTERNAL_CLIENTS_BASE_URL || 'http
 // Abre la sesion: el navegador solo recibe la cookie httpOnly, nunca un token
 const abrirSesion = (res, usuario) => sesiones.ponerCookie(res, sesiones.crear(usuario));
 
+// Abre la sesion con la respuesta del vault (despues de la contraseña y del codigo)
+const responderConSesion = (res, externalData, email) => {
+    // El cliente puede venir en distintas propiedades segun la respuesta del servicio externo
+    const client = externalData.client || externalData.cliente || externalData.newClient || externalData;
+    const name = client.nameApp || client.nombre || email;
+    // Nunca reenviar al front la contrasena ni el keyToken interno del servicio externo
+    const { pass: _omitPass, keyToken: _omitKeyToken, success: _omitSuccess, tokenSession, processId: _omitProcessId, ...safeClient } = client;
+
+    // El token de sesion contra el servicio externo puede venir como tokenSession o como keyToken
+    const externalSessionToken = tokenSession || client.keyToken;
+    const encryptedSession = externalSessionToken ? crypto.encriptar(externalSessionToken) : null;
+
+    // Los permisos se basan en "rol" (admin | cliente) mas el flag "visual" (admin de solo lectura)
+    const rol = client.rol || (client.admin ? 'admin' : 'cliente');
+    const isAdminRole = rol === 'admin';
+    const visual = Boolean(client.visual);
+    // Solo un admin sin visual puede crear/editar; el admin visual solo lee
+    const canManage = isAdminRole && !visual;
+
+    // uuid, rol y visual quedan en la sesion del servidor para autorizar sin confiar en el body del front
+    // Las llaves se consultan siempre por el uuid del cliente, no por idClient
+    abrirSesion(res, {
+        email,
+        name,
+        role: isAdminRole ? 'admin' : 'client',
+        rol,
+        visual,
+        uuid: client.uuid,
+        admin: canManage,
+        ts: encryptedSession
+    });
+    return res.status(200).json({
+        message: 'Login exitoso',
+        user: { ...safeClient, email, name, rol, visual, admin: canManage }
+    });
+};
+
 // POST /login
 const login = async (req, res) => {
     try {
@@ -59,39 +96,17 @@ const login = async (req, res) => {
             return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes' });
         }
 
-        // El cliente puede venir en distintas propiedades segun la respuesta del servicio externo
-        const client = externalData.client || externalData.cliente || externalData.newClient || externalData;
-        const name = client.nameApp || client.nombre || email;
-        // Nunca reenviar al front la contrasena ni el keyToken interno del servicio externo
-        const { pass: _omitPass, keyToken: _omitKeyToken, success: _omitSuccess, tokenSession, processId: _omitProcessId, ...safeClient } = client;
+        // Segundo paso: el vault envio un codigo al correo; todavia no hay sesion
+        if (externalData.segundoPaso) {
+            return res.status(200).json({
+                segundoPaso: true,
+                reto: externalData.reto,
+                correo: externalData.correo,
+                message: externalData.message
+            });
+        }
 
-        // El token de sesion contra el servicio externo puede venir como tokenSession o como keyToken
-        const externalSessionToken = tokenSession || client.keyToken;
-        const encryptedSession = externalSessionToken ? crypto.encriptar(externalSessionToken) : null;
-
-        // Los permisos se basan en "rol" (admin | cliente) mas el flag "visual" (admin de solo lectura)
-        const rol = client.rol || (client.admin ? 'admin' : 'cliente');
-        const isAdminRole = rol === 'admin';
-        const visual = Boolean(client.visual);
-        // Solo un admin sin visual puede crear/editar; el admin visual solo lee
-        const canManage = isAdminRole && !visual;
-
-        // uuid, rol y visual quedan en la sesion del servidor para autorizar sin confiar en el body del front
-        // Las llaves se consultan siempre por el uuid del cliente, no por idClient
-        abrirSesion(res, {
-            email,
-            name,
-            role: isAdminRole ? 'admin' : 'client',
-            rol,
-            visual,
-            uuid: client.uuid,
-            admin: canManage,
-            ts: encryptedSession
-        });
-        return res.status(200).json({
-            message: 'Login exitoso',
-            user: { ...safeClient, email, name, rol, visual, admin: canManage }
-        });
+        return responderConSesion(res, externalData, email);
     } catch (error) {
         console.error('Error en login:', error);
         return res.status(500).json({ message: 'Error al iniciar sesion' });
@@ -157,6 +172,32 @@ const cambiarContrasena = async (req, res) => {
     }
 };
 
+// POST /login/codigo { reto, codigo }: segundo paso del login
+const loginCodigo = async (req, res) => {
+    try {
+        const { reto, codigo } = req.body || {};
+        const { status, data } = await alVault('/verificarCodigo', { reto, codigo });
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || 'No se pudo verificar el código' });
+        return responderConSesion(res, data, data.email);
+    } catch (error) {
+        console.error('Error en loginCodigo:', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
+    }
+};
+
+// POST /login/reenviar { reto }
+const reenviarCodigo = async (req, res) => {
+    try {
+        const { reto } = req.body || {};
+        const { status, data } = await alVault('/reenviarCodigo', { reto });
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || 'No se pudo reenviar el código' });
+        return res.status(200).json({ message: data.message, correo: data.correo });
+    } catch (error) {
+        console.error('Error en reenviarCodigo:', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
+    }
+};
+
 // POST /logout: anula la sesion en el servidor (no solo en el navegador)
 const logout = (req, res) => {
     sesiones.cerrar(sesiones.idDeCookie(req));
@@ -164,4 +205,4 @@ const logout = (req, res) => {
     return res.status(200).json({ message: 'Sesion cerrada' });
 };
 
-module.exports = { login, logout, olvide, restablecer, cambiarContrasena };
+module.exports = { login, loginCodigo, reenviarCodigo, logout, olvide, restablecer, cambiarContrasena };
