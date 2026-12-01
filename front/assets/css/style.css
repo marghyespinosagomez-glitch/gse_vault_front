@@ -1043,3 +1043,55 @@ select.form-control {
     text-align: center;
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 }
+
+/* Pantalla de auditoria */
+.filtros-auditoria {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.filtros-auditoria .filter-box {
+    min-width: 150px;
+    flex: 1;
+}
+
+.tabla-auditoria td {
+    vertical-align: top;
+}
+
+.tabla-auditoria .celda-quien {
+    word-break: break-all;
+    min-width: 140px;
+}
+
+.tabla-auditoria .celda-detalle {
+    font-size: 12px;
+    color: var(--color-light);
+    max-width: 260px;
+    word-break: break-word;
+}
+
+.cargar-mas {
+    margin: 16px 0;
+    text-align: center;
+}
+
+.aviso-verificacion {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border-radius: 6px;
+    background: #f3f5f7;
+    font-size: 0.9rem;
+}
+
+.aviso-verificacion.ok {
+    background: #e8f6ee;
+    color: #1e7e34;
+    border-left: 3px solid #1e7e34;
+}
+
+.aviso-verificacion.mal {
+    background: #fdecea;
+    color: #b3261e;
+    border-left: 3px solid #b3261e;
+}

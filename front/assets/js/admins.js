@@ -171,11 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function escapeHtml(value) {
-        const div = document.createElement('div');
-        div.textContent = value ?? '';
-        return div.innerHTML;
-    }
+    // escapeHtml: en config.js (escapa tambien comillas para usar en atributos)
 
     searchInput.addEventListener('input', renderTable);
 

@@ -60,11 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ---------- Helpers ----------
-    function escapeHtml(value) {
-        const div = document.createElement('div');
-        div.textContent = value ?? '';
-        return div.innerHTML;
-    }
+    // escapeHtml: en config.js (escapa tambien comillas para usar en atributos)
 
     // Intenta parsear fechas en formatos no ISO (ej. dd/mm/yyyy) ademas de lo que ya entiende Date()
     function parseFlexibleDate(value) {
@@ -176,10 +172,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 partes.push('<button type="button" class="btn-key btn-aprobar" data-action="approve-delete">Aprobar</button>');
                 partes.push('<button type="button" class="btn-key btn-rechazar" data-action="reject-delete">Rechazar</button>');
             }
-        } else if (!canViewAllClients && llaveActiva(key) && key.flujo === 'nuevo') {
-            partes.push('<button type="button" class="btn-key btn-rechazar" data-action="request-delete">Solicitar eliminación</button>');
-        } else if (key.solicitudEliminacion && key.solicitudEliminacion.estado === 'rechazada' && !canViewAllClients) {
-            partes.push('<span class="text-muted" title="' + escapeHtml(key.solicitudEliminacion.respuesta || '') + '">Solicitud rechazada</span>');
+        } else if (!canViewAllClients) {
+            // Si un administrador rechazo la ultima solicitud, se avisa (el comentario al pasar el mouse)
+            const sol = key.solicitudEliminacion;
+            if (sol && sol.estado === 'rechazada') {
+                const comentario = sol.respuesta ? `Comentario: ${sol.respuesta}` : 'Sin comentario';
+                partes.push(`<span class="badge-typeauth simple" title="${escapeHtml(comentario)}">Solicitud rechazada</span>`);
+            }
+            if (llaveActiva(key) && key.flujo === 'nuevo') {
+                partes.push('<button type="button" class="btn-key btn-rechazar" data-action="request-delete">Solicitar eliminación</button>');
+            }
         }
         return partes.length ? `<div class="acciones-flex">${partes.join('')}</div>` : '<span class="text-muted">-</span>';
     }

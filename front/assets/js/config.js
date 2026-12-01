@@ -23,6 +23,9 @@ const saveSession = (user) => {
 // responde 401 y apiFetch lleva al login
 const haySesion = () => Boolean(sessionStorage.getItem(USER_KEY));
 
+// Escapa texto para meterlo en HTML, tambien dentro de atributos (comillas incluidas)
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 const getStoredUser = () => {
     const raw = sessionStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
@@ -227,6 +230,27 @@ const abrirCambioContrasena = () => {
     document.body.appendChild(overlay);
     overlay.querySelector('#cc-actual').focus();
 };
+
+// "Auditoria" en el menu, solo para administradores (tambien el admin visual)
+document.addEventListener('DOMContentLoaded', () => {
+    const nav = document.querySelector('.sidebar-nav');
+    const usuario = (() => { try { return JSON.parse(sessionStorage.getItem(USER_KEY) || '{}'); } catch { return {}; } })();
+    if (!nav || usuario.rol !== 'admin' || document.getElementById('nav-auditoria')) return;
+    const enlace = document.createElement('a');
+    enlace.href = './auditoria.html';
+    enlace.id = 'nav-auditoria';
+    enlace.className = 'sidebar-link' + (location.pathname.endsWith('/auditoria.html') ? ' active' : '');
+    enlace.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+        </svg>
+        Auditoría`;
+    nav.appendChild(enlace);
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     const salir = document.getElementById('link-logout');

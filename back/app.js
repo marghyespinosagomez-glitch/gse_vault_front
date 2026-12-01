@@ -5,6 +5,7 @@ const cors = require('cors');
 const authRoutes = require('./routes/authRoutes');
 const clientsRoutes = require('./routes/clientsRoutes');
 const keysRoutes = require('./routes/keysRoutes');
+const auditoriaRoutes = require('./routes/auditoriaRoutes');
 
 function crearApp() {
     const app = express();
@@ -35,6 +36,7 @@ function crearApp() {
     app.use('/', authRoutes);
     app.use('/clients', clientsRoutes);
     app.use('/keys', keysRoutes);
+    app.use('/auditoria', auditoriaRoutes);
 
     app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
 
