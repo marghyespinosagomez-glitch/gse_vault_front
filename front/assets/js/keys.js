@@ -149,6 +149,122 @@ document.addEventListener('DOMContentLoaded', () => {
         return { label: '-', variant: 'simple' };
     }
 
+    // ---------- Solicitudes de eliminacion ----------
+    // El cliente pide eliminar una llave suya; solo un administrador la aprueba o la rechaza.
+    const solicitudPendiente = (key) => Boolean(key.solicitudEliminacion && key.solicitudEliminacion.estado === 'pendiente');
+    const llaveActiva = (key) => key.state !== false && !key.deleteDate && !key.deactiveDate;
+
+    function accionesDeLlave(key) {
+        const partes = [];
+        if (solicitudPendiente(key)) {
+            partes.push('<span class="badge-typeauth other">Eliminación solicitada</span>');
+            if (isAdmin) {
+                partes.push('<button type="button" class="btn-key btn-aprobar" data-action="approve-delete">Aprobar</button>');
+                partes.push('<button type="button" class="btn-key btn-rechazar" data-action="reject-delete">Rechazar</button>');
+            }
+        } else if (!canViewAllClients && llaveActiva(key) && key.flujo === 'nuevo') {
+            partes.push('<button type="button" class="btn-key btn-rechazar" data-action="request-delete">Solicitar eliminación</button>');
+        } else if (key.solicitudEliminacion && key.solicitudEliminacion.estado === 'rechazada' && !canViewAllClients) {
+            partes.push('<span class="text-muted" title="' + escapeHtml(key.solicitudEliminacion.respuesta || '') + '">Solicitud rechazada</span>');
+        }
+        return partes.length ? `<div class="acciones-flex">${partes.join('')}</div>` : '<span class="text-muted">-</span>';
+    }
+
+    function pintarAvisoSolicitudes() {
+        const aviso = document.getElementById('solicitudes-aviso');
+        const pendientes = canViewAllClients ? keys.filter(solicitudPendiente).length : 0;
+        aviso.style.display = pendientes ? '' : 'none';
+        aviso.textContent = pendientes === 1
+            ? 'Hay 1 solicitud de eliminación de llave pendiente de revisión.'
+            : `Hay ${pendientes} solicitudes de eliminación de llaves pendientes de revisión.`;
+    }
+
+    // Modal con un campo de texto; devuelve el texto o null si se cancela
+    function pedirTexto({ titulo, mensaje, etiqueta, obligatorio, boton, claseBoton = 'btn-primary' }) {
+        return new Promise((resolve) => {
+            const overlay = document.createElement('div');
+            overlay.className = 'modal-overlay show';
+            overlay.innerHTML = `
+                <div class="modal-box">
+                    <div class="modal-header">
+                        <h2 class="modal-title"></h2>
+                        <button type="button" class="modal-close" data-action="close">&times;</button>
+                    </div>
+                    <p class="form-hint texto-mensaje"></p>
+                    <div class="form-group">
+                        <label class="form-label texto-etiqueta"></label>
+                        <textarea class="form-control" rows="3" maxlength="500"></textarea>
+                        <small class="form-hint texto-error"></small>
+                    </div>
+                    <button type="button" class="btn ${claseBoton}" data-action="ok"></button>
+                </div>`;
+            overlay.querySelector('.modal-title').textContent = titulo;
+            overlay.querySelector('.texto-mensaje').textContent = mensaje;
+            overlay.querySelector('.texto-etiqueta').textContent = etiqueta;
+            overlay.querySelector('[data-action="ok"]').textContent = boton;
+            const campo = overlay.querySelector('textarea');
+            const cerrar = (valor) => { overlay.remove(); resolve(valor); };
+            overlay.querySelector('[data-action="close"]').addEventListener('click', () => cerrar(null));
+            overlay.querySelector('[data-action="ok"]').addEventListener('click', () => {
+                const valor = campo.value.trim();
+                if (obligatorio && !valor) {
+                    overlay.querySelector('.texto-error').textContent = 'Este campo es obligatorio';
+                    return;
+                }
+                cerrar(valor);
+            });
+            document.body.appendChild(overlay);
+            campo.focus();
+        });
+    }
+
+    async function recargarLlaves() {
+        keys = await fetchKeys();
+        renderTable();
+    }
+
+    async function solicitarEliminacion(keyUuid) {
+        const motivo = await pedirTexto({
+            titulo: 'Solicitar eliminación',
+            mensaje: 'La llave seguirá activa hasta que un administrador apruebe la solicitud. Una llave eliminada no se puede volver a activar.',
+            etiqueta: 'Motivo',
+            obligatorio: true,
+            boton: 'Enviar solicitud',
+            claseBoton: 'btn-danger'
+        });
+        if (motivo === null) return;
+        try {
+            await apiFetch('/keys/request-delete', { method: 'POST', body: JSON.stringify({ uuid: keyUuid, motivo }) });
+            await recargarLlaves();
+            showResultModal('Tu solicitud fue enviada. Un administrador la revisará.', 'success', 'Solicitud enviada');
+        } catch (error) {
+            showResultModal(`No se pudo enviar la solicitud: ${error.message}`, 'danger', 'Error');
+        }
+    }
+
+    async function resolverSolicitud(keyUuid, aprobar) {
+        const key = keys.find((k) => k.uuid === keyUuid) || {};
+        const motivo = (key.solicitudEliminacion && key.solicitudEliminacion.motivo) || '';
+        const respuesta = await pedirTexto({
+            titulo: aprobar ? 'Aprobar y eliminar la llave' : 'Rechazar la solicitud',
+            mensaje: (aprobar
+                ? 'La llave se eliminará y no se podrá volver a activar. '
+                : 'La llave seguirá activa. ') + (motivo ? `Motivo del cliente: "${motivo}"` : ''),
+            etiqueta: 'Comentario (opcional)',
+            obligatorio: false,
+            boton: aprobar ? 'Aprobar y eliminar' : 'Rechazar',
+            claseBoton: aprobar ? 'btn-danger' : 'btn-primary'
+        });
+        if (respuesta === null) return;
+        try {
+            await apiFetch('/keys/resolve-delete', { method: 'POST', body: JSON.stringify({ uuid: keyUuid, aprobar, respuesta }) });
+            await recargarLlaves();
+            showResultModal(aprobar ? 'La llave fue eliminada.' : 'La solicitud fue rechazada.', 'success', 'Solicitud resuelta');
+        } catch (error) {
+            showResultModal(`No se pudo resolver la solicitud: ${error.message}`, 'danger', 'Error');
+        }
+    }
+
     // ---------- Render ----------
     function renderTable() {
         const query = searchInput.value.trim();
@@ -187,6 +303,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         tbody.innerHTML = '';
         emptyState.style.display = rows.length === 0 ? 'block' : 'none';
+        pintarAvisoSolicitudes();
 
         rows.forEach(({ key }, index) => {
             const tr = document.createElement('tr');
@@ -196,6 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const clientCell = canViewAllClients
                 ? `<td>${escapeHtml(key.clientName || getClientName(key.idClient))}</td>`
                 : '';
+            const accionesCell = `<td class="acciones-llave">${accionesDeLlave(key)}</td>`;
 
             tr.innerHTML = `
                 <td class="client-name mono">${escapeHtml(key.uuid || '-')}</td>
@@ -216,6 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : `<span class="text-muted">${key.tieneLlave ? 'Solo lectura' : 'Sin llave'}</span>`}
                 </td>
             `;
+            tr.insertAdjacentHTML('beforeend', accionesCell);
             // Solo se guarda el uuid: la llave se pide al abrir el modal
             tr.dataset.keyUuid = key.uuid || '';
             tbody.appendChild(tr);
@@ -294,6 +413,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     tbody.addEventListener('click', (event) => {
+        const accion = event.target.closest('[data-action]');
+        const fila = accion && accion.closest('tr');
+        if (accion && fila && accion.dataset.action === 'request-delete') return solicitarEliminacion(fila.dataset.keyUuid);
+        if (accion && fila && accion.dataset.action === 'approve-delete') return resolverSolicitud(fila.dataset.keyUuid, true);
+        if (accion && fila && accion.dataset.action === 'reject-delete') return resolverSolicitud(fila.dataset.keyUuid, false);
         const viewBtn = event.target.closest('[data-action="view-key"]');
         if (!viewBtn) return;
         const tr = viewBtn.closest('tr');

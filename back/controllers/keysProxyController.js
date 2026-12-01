@@ -175,4 +175,32 @@ const viewKey = async (req, res) => {
     }
 };
 
-module.exports = { createKey, getKeys, viewKey };
+// POST /keys/request-delete { uuid, motivo }: el cliente pide eliminar una llave suya
+const requestDelete = async (req, res) => {
+    try {
+        const { uuid, motivo } = req.body || {};
+        const externalToken = crypto.decrypt(req.user.ts);
+        const { status, data } = await externalPost('/solicitarEliminacion', { uuid, motivo }, externalToken);
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || 'No se pudo enviar la solicitud' });
+        return res.status(200).json(data);
+    } catch (error) {
+        console.error('Error en requestDelete (proxy):', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves (127.0.0.1:3073)' });
+    }
+};
+
+// POST /keys/resolve-delete { uuid, aprobar, respuesta }: solo administradores
+const resolveDelete = async (req, res) => {
+    try {
+        const { uuid, aprobar, respuesta } = req.body || {};
+        const externalToken = crypto.decrypt(req.user.ts);
+        const { status, data } = await externalPost('/resolverSolicitud', { uuid, aprobar, respuesta }, externalToken);
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || 'No se pudo resolver la solicitud' });
+        return res.status(200).json(data);
+    } catch (error) {
+        console.error('Error en resolveDelete (proxy):', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves (127.0.0.1:3073)' });
+    }
+};
+
+module.exports = { createKey, getKeys, viewKey, requestDelete, resolveDelete };
