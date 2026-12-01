@@ -29,7 +29,7 @@ const createClient = async (req, res) => {
         return res.status(response.status).json(data);
     } catch (error) {
         console.error('Error en createClient (proxy):', error);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes' });
     }
 };
 
@@ -50,7 +50,7 @@ const getAllClients = async (req, res) => {
         return res.status(response.status).json({ ...data, clientes: clientesLimpios })
     } catch (error) {
         console.error('Error en getAllClients (proxy):', error);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes' });
     }
 };
 
@@ -80,7 +80,7 @@ const getClientsByRole = async (req, res) => {
         return res.status(response.status).json({ ...data, clientes: clientesLimpios });
     } catch (error) {
         console.error('Error en getClientsByRole (proxy):', error);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes' });
     }
 };
 
@@ -107,7 +107,7 @@ const getClientByUuid = async (req, res) => {
         return res.status(response.status).json({ ...data, clientes: safeClient && safeClient.uuid ? [safeClient] : [] });
     } catch (error) {
         console.error('Error en getClientByUuid (proxy):', error);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes' });
     }
 };
 
@@ -125,7 +125,7 @@ const updateClients = async (req, res) => {
         return res.status(response.status).json(data);
     } catch (error) {
         console.error('Error en updateClients (proxy):', error);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes' });
     }
 };
 

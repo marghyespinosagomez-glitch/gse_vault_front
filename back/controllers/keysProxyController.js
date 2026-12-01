@@ -118,7 +118,7 @@ const createKey = async (req, res) => {
         return res.status(status).json({ ...data, key: data.key || data.newKey || data.llave || payload });
     } catch (error) {
         console.error('Error en createKey (proxy):', error);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves' });
     }
 };
 
@@ -152,7 +152,7 @@ const getKeys = async (req, res) => {
         return res.status(status).json({ ...data, keys });
     } catch (error) {
         console.error('Error en getKeys (proxy):', error);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves' });
     }
 };
 
@@ -171,7 +171,7 @@ const viewKey = async (req, res) => {
         return res.status(200).json({ uuid: data.uuid, llave: data.llave });
     } catch (error) {
         console.error('Error en viewKey (proxy):', error.message);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves' });
     }
 };
 
@@ -185,7 +185,7 @@ const requestDelete = async (req, res) => {
         return res.status(200).json(data);
     } catch (error) {
         console.error('Error en requestDelete (proxy):', error.message);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves' });
     }
 };
 
@@ -199,7 +199,7 @@ const resolveDelete = async (req, res) => {
         return res.status(200).json(data);
     } catch (error) {
         console.error('Error en resolveDelete (proxy):', error.message);
-        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves (127.0.0.1:3073)' });
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves' });
     }
 };
 

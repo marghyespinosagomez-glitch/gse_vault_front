@@ -57,7 +57,7 @@ const login = async (req, res) => {
             }
         } catch (error) {
             console.error('Error validando login en servicio externo:', error);
-            return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes (127.0.0.1:3073)' });
+            return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes' });
         }
 
         // El cliente puede venir en distintas propiedades segun la respuesta del servicio externo
