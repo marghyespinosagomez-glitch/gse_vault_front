@@ -32,10 +32,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    // Minimo 8 caracteres, con mayuscula, minuscula, numero y simbolo
-    const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]).{8,}$/;
+    // 12 a 128 caracteres, con mayuscula, minuscula, numero y simbolo (el vault ademas
+    // rechaza contraseñas con el correo, el nombre o palabras comunes)
+    const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]).{12,128}$/;
     const PASSWORD_RULES = {
-        length: (value) => value.length >= 8,
+        length: (value) => value.length >= 12 && value.length <= 128,
         upper: (value) => /[A-Z]/.test(value),
         lower: (value) => /[a-z]/.test(value),
         number: (value) => /\d/.test(value),
@@ -74,6 +75,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     passInput.addEventListener('input', updatePasswordRequirements);
+
+    // ---------- Opcion: que el vault genere la contraseña ----------
+    const generarCheckbox = document.getElementById('client-pass-generar');
+    function syncGenerar() {
+        const generar = generarCheckbox.checked;
+        passInput.disabled = generar;
+        passInput.required = !generar;
+        if (generar) passInput.value = '';
+        passRequirements.style.display = generar ? 'none' : '';
+        updatePasswordRequirements();
+    }
+    generarCheckbox.addEventListener('change', syncGenerar);
 
     let clients = [];
 
@@ -252,6 +265,11 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             passRequirements.style.display = '';
         }
+        // La opcion de generar solo aplica al crear
+        generarCheckbox.checked = false;
+        generarCheckbox.disabled = isEdit || readOnly;
+        generarCheckbox.closest('.form-check').style.display = isEdit ? 'none' : '';
+
 
         // En modo solo lectura no se puede guardar nada: el boton de enviar no debe aparecer
         submitBtn.style.display = readOnly ? 'none' : '';
@@ -310,17 +328,19 @@ document.addEventListener('DOMContentLoaded', () => {
             submitBtn.disabled = false;
             return;
         }
-        if (!PASSWORD_REGEX.test(pass)) {
-            showAlert(modalAlert, 'La contrasena debe tener minimo 8 caracteres, con mayuscula, minuscula, numero y simbolo');
+        const generar = generarCheckbox.checked;
+        if (!generar && !PASSWORD_REGEX.test(pass)) {
+            showAlert(modalAlert, 'La contraseña debe tener entre 12 y 128 caracteres, con mayúscula, minúscula, número y símbolo');
             submitBtn.disabled = false;
             return;
         }
 
         submitBtn.textContent = 'Creando...';
-        const clientData = { uuid: crypto.randomUUID(), email, nameApp, typeAuth, pass, rol };
+        const clientData = { uuid: crypto.randomUUID(), email, nameApp, typeAuth, ...(generar ? { generarPass: true } : { pass }), rol };
         let newClient = { uuid: clientData.uuid, email, nameApp, typeAuth, rol };
         let synced = false;
         let syncError = '';
+        let contrasenaGenerada = '';
 
         try {
             const data = await apiFetch('/clients/create', {
@@ -330,8 +350,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const { pass: _discardPass, ...createdClient } = data.newClient || data;
             newClient = { ...newClient, ...createdClient };
             synced = true;
+            contrasenaGenerada = data.contrasenaGenerada || '';
             clearCachedClients();
         } catch (error) {
+            // Datos rechazados por el vault (contraseña debil, correo repetido...):
+            // se muestra en el formulario para corregirlo, sin agregar nada a la tabla
+            if (error.status && error.status < 500) {
+                showAlert(modalAlert, error.message);
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Crear cliente';
+                return;
+            }
             syncError = error.message;
         }
 
@@ -348,7 +377,8 @@ document.addEventListener('DOMContentLoaded', () => {
         submitBtn.textContent = 'Crear cliente';
 
         if (synced) {
-            showResultModal(`El cliente ${nameApp} se creó correctamente.`, 'success', 'Cliente creado');
+            if (contrasenaGenerada) mostrarContrasenaGenerada(contrasenaGenerada, nameApp);
+            else showResultModal(`El cliente ${nameApp} se creó correctamente.`, 'success', 'Cliente creado');
         } else {
             showResultModal(
                 `El cliente se agregó a la tabla, pero no se pudo sincronizar con el servicio externo: ${syncError}`,

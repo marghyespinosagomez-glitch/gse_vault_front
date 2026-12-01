@@ -64,7 +64,9 @@ const apiFetch = async (path, options = {}) => {
     if (!response.ok) {
         // El servicio externo de clientes usa "error" (no "message") para describir la falla
         const message = (data.errors && data.errors.join(', ')) || data.message || data.error || 'Ocurrio un error';
-        throw new Error(message);
+        const error = new Error(message);
+        error.status = response.status; // 4xx: datos a corregir; 5xx: falla del servicio
+        throw error;
     }
     return data;
 };
@@ -121,6 +123,36 @@ const bestSimilarityAmong = (query, values) => {
 };
 
 // ---------- Modal de resultado reutilizable (exito / error) ----------
+// Muestra UNA vez la contraseña que genero el vault, con boton para copiarla
+const mostrarContrasenaGenerada = (clave, nombre) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay show';
+    overlay.innerHTML = `
+        <div class="modal-box key-box">
+            <div class="modal-header">
+                <h2 class="modal-title">Contraseña generada</h2>
+                <button type="button" class="modal-close" data-action="close">&times;</button>
+            </div>
+            <p class="form-hint gen-para"></p>
+            <div class="key-display mono"></div>
+            <p class="form-hint">Cópiala ahora: no se volverá a mostrar. También se envió al correo del usuario.</p>
+            <button type="button" class="btn btn-primary" data-action="copy">Copiar contraseña</button>
+        </div>
+    `;
+    overlay.querySelector('.gen-para').textContent = nombre ? `Usuario creado: ${nombre}` : '';
+    overlay.querySelector('.key-display').textContent = clave;
+    const copyBtn = overlay.querySelector('[data-action="copy"]');
+    copyBtn.addEventListener('click', async () => {
+        let ok = false;
+        try { await navigator.clipboard.writeText(clave); ok = true; } catch { ok = false; }
+        copyBtn.textContent = ok ? '¡Copiada!' : 'No se pudo copiar';
+        setTimeout(() => { copyBtn.textContent = 'Copiar contraseña'; }, 2000);
+    });
+    const close = () => overlay.remove();
+    overlay.querySelector('[data-action="close"]').addEventListener('click', close);
+    document.body.appendChild(overlay);
+};
+
 const showResultModal = (message, type = 'success', title) => {
     document.querySelectorAll('.result-modal').forEach((modal) => modal.remove());
 

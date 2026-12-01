@@ -7,9 +7,12 @@ const createClient = async (req, res) => {
     try {
         // Schema real esperado por el servicio externo
         const externalToken = crypto.decrypt(req.user.ts);
-        const { uuid, email, nameApp, typeAuth, pass, rol, visual } = req.body;
+        const { uuid, email, nameApp, typeAuth, pass, rol, visual, generarPass } = req.body;
 
-        const payload = { uuid, email, nameApp, typeAuth, pass, rol };
+        // Con generarPass el vault crea la contraseña y la devuelve una vez (contrasenaGenerada)
+        const payload = generarPass === true
+            ? { uuid, email, nameApp, typeAuth, generarPass: true, rol }
+            : { uuid, email, nameApp, typeAuth, pass, rol };
         // El admin visual se marca con visual:true; en el resto de casos no hace falta enviarlo
         if (visual) payload.visual = true;
 

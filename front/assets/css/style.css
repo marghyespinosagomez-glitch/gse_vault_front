@@ -904,3 +904,23 @@ select.form-control {
         padding-bottom: 64px;
     }
 }
+
+/* Casilla "Generar una contraseña segura" */
+.form-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 10px;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.form-check input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+.password-requirements li.req-nota {
+    opacity: 0.75;
+}

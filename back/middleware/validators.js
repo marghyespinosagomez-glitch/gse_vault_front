@@ -1,6 +1,7 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Minimo 8 caracteres, con mayuscula, minuscula, numero y simbolo (contrasena de clientes)
-const CLIENT_PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]).{8,}$/;
+// 12 a 128 caracteres, con mayuscula, minuscula, numero y simbolo. El vault revisa
+// ademas que no tenga el correo, el nombre ni palabras comunes.
+const CLIENT_PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]).{12,128}$/;
 
 const isValidEmail = (email) => typeof email === 'string' && EMAIL_REGEX.test(email);
 
@@ -28,7 +29,7 @@ const validateLoginInput = (req, res, next) => {
 
 // Valida el body de POST /clients/create
 const validateCreateClientInput = (req, res, next) => {
-    const { nameApp, email, pass, rol, visual } = req.body;
+    const { nameApp, email, pass, rol, visual, generarPass } = req.body;
     const errors = [];
 
     if (!nameApp || typeof nameApp !== 'string' || !nameApp.trim()) {
@@ -37,8 +38,9 @@ const validateCreateClientInput = (req, res, next) => {
     if (!isValidEmail(email)) {
         errors.push('El email no es valido');
     }
-    if (!isValidClientPassword(pass)) {
-        errors.push('La contrasena debe tener minimo 8 caracteres, con mayuscula, minuscula, numero y simbolo');
+    // Con generarPass la contraseña la crea el vault
+    if (generarPass !== true && !isValidClientPassword(pass)) {
+        errors.push('La contraseña debe tener entre 12 y 128 caracteres, con mayúscula, minúscula, número y símbolo');
     }
     if (rol !== undefined && !CLIENT_ROLES.includes(rol)) {
         errors.push(`El rol debe ser uno de: ${CLIENT_ROLES.join(', ')}`);
