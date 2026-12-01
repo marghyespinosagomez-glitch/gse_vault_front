@@ -48,6 +48,10 @@ const login = async (req, res) => {
             });
             externalData = await response.json().catch(() => ({}));
 
+            // Cuenta bloqueada por intentos fallidos en el vault: se avisa que espere
+            if (response.status === 429) {
+                return res.status(429).json({ message: externalData.error || 'Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo' });
+            }
             if (!response.ok || externalData.success === false) {
                 return res.status(401).json({ message: 'Credenciales invalidas' });
             }

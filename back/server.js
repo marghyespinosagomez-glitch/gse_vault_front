@@ -8,6 +8,14 @@ const keysRoutes = require('./routes/keysRoutes');
 
 const app = express();
 
+// Si hay un proxy delante (nginx), TRUST_PROXY=1 hace que req.ip sea la IP real del
+// usuario (X-Forwarded-For). Sin proxy no se pone: si no, cualquiera podria
+// inventarse la IP en ese encabezado y saltarse el limite de intentos.
+if (process.env.TRUST_PROXY) {
+    const v = process.env.TRUST_PROXY;
+    app.set('trust proxy', /^\d+$/.test(v) ? Number(v) : v);
+}
+
 app.use(cors());
 app.use(express.json());
 
