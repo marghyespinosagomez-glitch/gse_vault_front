@@ -156,4 +156,23 @@ const getKeys = async (req, res) => {
     }
 };
 
-module.exports = { createKey, getKeys };
+// POST /keys/view { uuid }
+// Pide UNA llave al vault (/logic/verLlave) para mostrarla. El vault revisa que sea
+// del cliente o que quien pide sea admin, y lo deja en la auditoria.
+const viewKey = async (req, res) => {
+    try {
+        const uuid = req.body && req.body.uuid;
+        if (!uuid || typeof uuid !== 'string') {
+            return res.status(400).json({ message: 'Falta el uuid de la llave' });
+        }
+        const externalToken = crypto.decrypt(req.user.ts);
+        const { status, data } = await externalPost('/verLlave', { uuid }, externalToken);
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || 'No se pudo obtener la llave' });
+        return res.status(200).json({ uuid: data.uuid, llave: data.llave });
+    } catch (error) {
+        console.error('Error en viewKey (proxy):', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves (127.0.0.1:3073)' });
+    }
+};
+
+module.exports = { createKey, getKeys, viewKey };

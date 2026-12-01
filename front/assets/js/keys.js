@@ -205,7 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td><span class="badge-typeauth ${status.variant}">${escapeHtml(status.label)}</span></td>
                 <td>${formatDate(getCreatedAt(key))}</td>
                 <td>
-                    ${key.pvkey
+                    ${(key.tieneLlave || key.pvkey) && !isViewOnly
                     ? `<button type="button" class="btn-key" data-action="view-key">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -213,13 +213,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             </svg>
                             Ver llave
                         </button>`
-                    : '<span class="text-muted">Sin llave</span>'}
+                    : `<span class="text-muted">${key.tieneLlave ? 'Solo lectura' : 'Sin llave'}</span>`}
                 </td>
             `;
-            if (key.pvkey) {
-                tr.dataset.pvkey = key.pvkey;
-                tr.dataset.keyUuid = key.uuid || '';
-            }
+            // Solo se guarda el uuid: la llave se pide al abrir el modal
+            tr.dataset.keyUuid = key.uuid || '';
             tbody.appendChild(tr);
         });
     }
@@ -244,7 +242,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function openKeyModal(pvkey, keyUuid) {
+    // Pide la llave al vault solo cuando se va a mostrar (queda en la auditoria)
+    async function openKeyModal(keyUuid) {
         const overlay = document.createElement('div');
         overlay.className = 'modal-overlay show';
         overlay.innerHTML = `
@@ -259,10 +258,14 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
         `;
         overlay.querySelector('.key-uuid').textContent = keyUuid ? `UUID: ${keyUuid}` : '';
-        overlay.querySelector('.key-display').textContent = pvkey;
-
+        const display = overlay.querySelector('.key-display');
         const copyBtn = overlay.querySelector('[data-action="copy"]');
+        display.textContent = 'Cargando...';
+        copyBtn.disabled = true;
+        let pvkey = '';
+
         copyBtn.addEventListener('click', async () => {
+            if (!pvkey) return;
             const copied = await copyToClipboard(pvkey);
             copyBtn.textContent = copied ? '¡Copiada!' : 'No se pudo copiar';
             copyBtn.classList.toggle('btn-danger', !copied);
@@ -279,13 +282,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         document.body.appendChild(overlay);
+
+        try {
+            const data = await apiFetch('/keys/view', { method: 'POST', body: JSON.stringify({ uuid: keyUuid }) });
+            pvkey = data.llave || '';
+            display.textContent = pvkey || 'Sin llave';
+            copyBtn.disabled = !pvkey;
+        } catch (error) {
+            display.textContent = error.message || 'No se pudo obtener la llave';
+        }
     }
 
     tbody.addEventListener('click', (event) => {
         const viewBtn = event.target.closest('[data-action="view-key"]');
         if (!viewBtn) return;
         const tr = viewBtn.closest('tr');
-        openKeyModal(tr.dataset.pvkey, tr.dataset.keyUuid);
+        openKeyModal(tr.dataset.keyUuid);
     });
 
     searchInput.addEventListener('input', renderTable);
