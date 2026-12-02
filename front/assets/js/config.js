@@ -318,12 +318,15 @@ const menuUsuario = (u, { esPaginaAdmins = false } = {}) => {
     const yo = getStoredUser() || {};
     if (yo.rol !== 'admin' || yo.visual) return '';
     const esYo = u.uuid === yo.uuid;
+    // A un superusuario solo lo cambia otro superusuario (su rol, solo el script del servidor)
+    const esSuper = u.rol === 'superusuario';
+    const puedeCambiarlo = !esYo && (!esSuper || yo.superusuario === true);
     const op = (accion, texto) => `<button data-user-action="${accion}">${texto}</button>`;
     const partes = [];
     if (u.activo !== false) partes.push(op('enlace', 'Enviar enlace de contraseña'));
     if (u.bloqueado) partes.push(op('desbloquear', 'Desbloquear'));
-    if (esPaginaAdmins && !esYo && u.activo !== false) partes.push(u.visual ? op('rol-completo', 'Hacer administrador completo') : op('rol-lectura', 'Hacer de solo lectura'));
-    if (!esYo) partes.push(u.activo === false ? op('activar', 'Activar') : op('desactivar', 'Desactivar'));
+    if (esPaginaAdmins && puedeCambiarlo && !esSuper && u.activo !== false) partes.push(u.visual ? op('rol-completo', 'Hacer administrador completo') : op('rol-lectura', 'Hacer de solo lectura'));
+    if (puedeCambiarlo) partes.push(u.activo === false ? op('activar', 'Activar') : op('desactivar', 'Desactivar'));
     return partes.join('');
 };
 

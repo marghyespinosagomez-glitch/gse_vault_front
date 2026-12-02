@@ -1179,3 +1179,9 @@ select.form-control {
 .celda-fecha {
     white-space: nowrap;
 }
+
+/* Etiqueta de superusuario en la lista de administradores */
+.badge-typeauth.super {
+    background: #1f2933;
+    color: #ffffff;
+}

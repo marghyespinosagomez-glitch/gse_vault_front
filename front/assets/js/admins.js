@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function getAdminModeLabel(admin) {
+        if (admin.rol === 'superusuario') return 'Superusuario';
         return admin.visual === true ? 'Visualizador' : 'Editor';
     }
 
@@ -147,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const typeAuth = row.admin.typeAuth || 'simple';
             const typeAuthClass = ['simple', 'auth'].includes(typeAuth) ? typeAuth : 'other';
             const modeLabel = getAdminModeLabel(row.admin);
-            const modeClass = modeLabel === 'Visualizador' ? 'other' : 'auth';
+            const modeClass = modeLabel === 'Visualizador' ? 'other' : modeLabel === 'Superusuario' ? 'super' : 'auth';
 
             tr.innerHTML = `
                 <td class="client-name">${escapeHtml(getDisplayName(row.admin))}</td>

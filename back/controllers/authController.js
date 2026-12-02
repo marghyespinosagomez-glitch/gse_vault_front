@@ -20,10 +20,13 @@ const responderConSesion = (res, externalData, email) => {
     const externalSessionToken = tokenSession || client.keyToken;
     const encryptedSession = externalSessionToken ? crypto.encriptar(externalSessionToken) : null;
 
-    // Los permisos se basan en "rol" (admin | cliente) mas el flag "visual" (admin de solo lectura)
-    const rol = client.rol || (client.admin ? 'admin' : 'cliente');
+    // Los permisos se basan en "rol" (admin | cliente) mas el flag "visual" (admin de solo lectura).
+    // El superusuario es un admin con algo mas (la configuracion): aqui viaja como rol "admin"
+    // con la marca superusuario, y el vault (con su propio token) es quien le da la configuracion.
+    const superusuario = client.rol === 'superusuario';
+    const rol = superusuario ? 'admin' : (client.rol || (client.admin ? 'admin' : 'cliente'));
     const isAdminRole = rol === 'admin';
-    const visual = Boolean(client.visual);
+    const visual = superusuario ? false : Boolean(client.visual);
     // Solo un admin sin visual puede crear/editar; el admin visual solo lee
     const canManage = isAdminRole && !visual;
 
@@ -35,13 +38,14 @@ const responderConSesion = (res, externalData, email) => {
         role: isAdminRole ? 'admin' : 'client',
         rol,
         visual,
+        superusuario,
         uuid: client.uuid,
         admin: canManage,
         ts: encryptedSession
     });
     return res.status(200).json({
         message: 'Login exitoso',
-        user: { ...safeClient, email, name, rol, visual, admin: canManage }
+        user: { ...safeClient, email, name, rol, visual, superusuario, admin: canManage }
     });
 };
 

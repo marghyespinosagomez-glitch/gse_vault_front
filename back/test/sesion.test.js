@@ -24,7 +24,7 @@ const vault = http.createServer((req, res) => {
         }
         if (req.url.endsWith('/login')) {
             if (body.pass !== 'Buena#Clave-82x') return responder(401, { success: false, error: 'Correo o contraseña incorrectos' });
-            const rol = body.email.startsWith('admin') ? 'admin' : 'cliente';
+            const rol = body.email.startsWith('super') ? 'superusuario' : body.email.startsWith('admin') ? 'admin' : 'cliente';
             return responder(200, { uuid: body.email === 'otra@x' ? 'u2' : 'u1', email: body.email, rol, tokenSession: 'gseVault|token-' + body.email });
         }
         if (req.url.endsWith('/getKeys')) return responder(200, { keys: [{ uuid: 'k1' }] });
@@ -193,4 +193,14 @@ test('administrar usuarios: solo administradores; pasa los datos y los errores d
     assert.equal(propio.body.message, 'No puedes cambiar tu propio estado ni tu tipo de administrador');
     const cliente = await entrar('ana@x');
     assert.equal((await pedir('POST', '/clients/estado', { cookie: cliente, body: { uuid: 'c1', activo: false } })).status, 403);
+});
+
+test('superusuario: entra como administrador con la marca superusuario', async () => {
+    const r = await pedir('POST', '/login', { body: { email: 'super@x', password: 'Buena#Clave-82x' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.user.rol, 'admin');
+    assert.equal(r.body.user.superusuario, true);
+    assert.equal(r.body.user.admin, true);
+    // Puede ver la auditoria como cualquier administrador
+    assert.equal((await pedir('GET', '/auditoria', { cookie: cookieDe(r.setCookie) })).status, 200);
 });
