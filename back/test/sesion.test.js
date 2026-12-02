@@ -30,6 +30,8 @@ const vault = http.createServer((req, res) => {
         if (req.url.endsWith('/getKeys')) return responder(200, { keys: [{ uuid: 'k1' }] });
         if (req.url.endsWith('/logic/auditoria')) return responder(200, { eventos: [{ id: 1, accion: 'llave.ver', filtros: body }], siguiente: null });
         if (req.url.endsWith('/verificarAuditoria')) return responder(200, { ok: true, total: 1 });
+        if (req.url.endsWith('/usuarioEstado')) return responder(200, { message: 'Usuario desactivado: ya no puede ingresar', recibido: body });
+        if (req.url.endsWith('/usuarioRol')) return responder(409, { success: false, error: 'No puedes cambiar tu propio estado ni tu tipo de administrador' });
         if (req.url.endsWith('/historialLlave')) return body.uuid === 'k1' ? responder(200, { uuid: 'k1', eventos: [{ accion: 'llave.crear' }] }) : responder(404, { success: false, error: 'El identificador de la llave ingresada no existe' });
         if (req.url.endsWith('/cambiarContrasena')) return responder(200, { message: 'ok' });
         if (req.url.endsWith('/restablecerContrasena')) return responder(200, { message: 'ok', idClient: 'u1' });
@@ -179,4 +181,16 @@ test('historial de una llave: pasa el uuid al vault y respeta su respuesta', asy
     assert.equal((await pedir('GET', '/keys/historial?uuid=ajena', { cookie })).status, 404);
     assert.equal((await pedir('GET', '/keys/historial', { cookie })).status, 400);
     assert.equal((await pedir('GET', '/keys/historial?uuid=k1')).status, 401);
+});
+
+test('administrar usuarios: solo administradores; pasa los datos y los errores del vault', async () => {
+    const admin = await entrar('admin@x');
+    const r = await pedir('POST', '/clients/estado', { cookie: admin, body: { uuid: 'c1', activo: false, otro: 'x' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.message, 'Usuario desactivado: ya no puede ingresar');
+    const propio = await pedir('POST', '/clients/rol', { cookie: admin, body: { uuid: 'u1', visual: true } });
+    assert.equal(propio.status, 409);
+    assert.equal(propio.body.message, 'No puedes cambiar tu propio estado ni tu tipo de administrador');
+    const cliente = await entrar('ana@x');
+    assert.equal((await pedir('POST', '/clients/estado', { cookie: cliente, body: { uuid: 'c1', activo: false } })).status, 403);
 });

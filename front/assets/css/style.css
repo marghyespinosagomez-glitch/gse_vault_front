@@ -997,8 +997,9 @@ select.form-control {
     max-width: 1180px;
 }
 
-/* La tabla nunca se sale de su tarjeta: si no cabe, se desplaza dentro de ella */
-.table-card {
+/* En llaves y auditoria la tabla nunca se sale de su tarjeta: si no cabe, se desplaza
+   dentro de ella. (En clientes y administradores no: cortaria el menu de opciones) */
+.pagina-llaves .table-card {
     overflow-x: auto;
 }
 
@@ -1155,4 +1156,26 @@ select.form-control {
     color: var(--color-text);
     background: #f3f5f7;
     border-color: var(--color-line);
+}
+
+/* Administracion de usuarios */
+.confirmar-mensaje {
+    margin: 0 0 20px;
+    line-height: 1.5;
+}
+
+.confirmar-botones {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.confirmar-botones .btn {
+    width: auto;
+    padding-inline: 18px;
+}
+
+.celda-fecha {
+    white-space: nowrap;
 }

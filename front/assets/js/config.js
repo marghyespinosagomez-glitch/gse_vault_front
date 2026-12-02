@@ -273,6 +273,87 @@ document.addEventListener('DOMContentLoaded', () => {
     salir.parentNode.insertBefore(enlace, salir);
 });
 
+// ---------- Administracion de usuarios (pantallas de clientes y administradores) ----------
+
+// Ventana de confirmacion; devuelve true si acepta
+const confirmar = ({ titulo, mensaje, boton = 'Confirmar', peligro = false }) => new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay show';
+    overlay.innerHTML = `
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 class="modal-title"></h2>
+                <button type="button" class="modal-close" data-action="no">&times;</button>
+            </div>
+            <p class="confirmar-mensaje"></p>
+            <div class="confirmar-botones">
+                <button type="button" class="btn btn-outline" data-action="no">Cancelar</button>
+                <button type="button" class="btn ${peligro ? 'btn-danger' : 'btn-primary'}" data-action="si"></button>
+            </div>
+        </div>`;
+    overlay.querySelector('.modal-title').textContent = titulo;
+    overlay.querySelector('.confirmar-mensaje').textContent = mensaje;
+    overlay.querySelector('[data-action="si"]').textContent = boton;
+    const cerrar = (v) => { overlay.remove(); resolve(v); };
+    overlay.querySelectorAll('[data-action="no"]').forEach((b) => b.addEventListener('click', () => cerrar(false)));
+    overlay.querySelector('[data-action="si"]').addEventListener('click', () => cerrar(true));
+    document.body.appendChild(overlay);
+});
+
+const estadoUsuario = (u) => {
+    if (u.activo === false) return { texto: 'Desactivado', clase: 'danger' };
+    if (u.bloqueado) return { texto: 'Bloqueado por intentos', clase: 'other' };
+    return { texto: 'Activo', clase: 'success' };
+};
+
+const fechaCorta = (iso) => {
+    if (!iso) return '<span class="text-muted">Nunca</span>';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '-';
+    return `${escapeHtml(d.toLocaleDateString('es-CO'))}<br><span class="text-muted">${escapeHtml(d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false }))}</span>`;
+};
+
+// Opciones extra del menu de un usuario (solo para administradores completos)
+const menuUsuario = (u, { esPaginaAdmins = false } = {}) => {
+    const yo = getStoredUser() || {};
+    if (yo.rol !== 'admin' || yo.visual) return '';
+    const esYo = u.uuid === yo.uuid;
+    const op = (accion, texto) => `<button data-user-action="${accion}">${texto}</button>`;
+    const partes = [];
+    if (u.activo !== false) partes.push(op('enlace', 'Enviar enlace de contraseña'));
+    if (u.bloqueado) partes.push(op('desbloquear', 'Desbloquear'));
+    if (esPaginaAdmins && !esYo && u.activo !== false) partes.push(u.visual ? op('rol-completo', 'Hacer administrador completo') : op('rol-lectura', 'Hacer de solo lectura'));
+    if (!esYo) partes.push(u.activo === false ? op('activar', 'Activar') : op('desactivar', 'Desactivar'));
+    return partes.join('');
+};
+
+// Ejecuta una opcion del menu; devuelve los cambios a aplicar al usuario en la tabla, o null
+const accionUsuario = async (accion, u) => {
+    const nombre = u.nameApp || u.email || 'este usuario';
+    const acciones = {
+        enlace: { ruta: '/clients/enlace', cuerpo: {}, cambios: {}, confirmar: null },
+        desbloquear: { ruta: '/clients/desbloquear', cuerpo: {}, cambios: { bloqueado: false }, confirmar: null },
+        desactivar: { ruta: '/clients/estado', cuerpo: { activo: false }, cambios: { activo: false },
+            confirmar: { titulo: 'Desactivar usuario', mensaje: `${nombre} no podrá ingresar y sus sesiones abiertas se cerrarán. Sus llaves no cambian. Puedes volver a activarlo cuando quieras.`, boton: 'Desactivar', peligro: true } },
+        activar: { ruta: '/clients/estado', cuerpo: { activo: true }, cambios: { activo: true }, confirmar: null },
+        'rol-lectura': { ruta: '/clients/rol', cuerpo: { visual: true }, cambios: { visual: true },
+            confirmar: { titulo: 'Administrador de solo lectura', mensaje: `${nombre} podrá ver todo, pero no crear, editar ni eliminar. Tendrá que volver a iniciar sesión.`, boton: 'Cambiar' } },
+        'rol-completo': { ruta: '/clients/rol', cuerpo: { visual: false }, cambios: { visual: false },
+            confirmar: { titulo: 'Administrador completo', mensaje: `${nombre} podrá crear, editar y eliminar clientes, llaves y usuarios. Tendrá que volver a iniciar sesión.`, boton: 'Cambiar', peligro: true } }
+    };
+    const a = acciones[accion];
+    if (!a) return null;
+    if (a.confirmar && !(await confirmar(a.confirmar))) return null;
+    try {
+        const data = await apiFetch(a.ruta, { method: 'POST', body: JSON.stringify({ uuid: u.uuid, ...a.cuerpo }) });
+        showResultModal(data.message || 'Listo', 'success', 'Usuario actualizado');
+        return a.cambios;
+    } catch (error) {
+        showResultModal(error.message, 'danger', 'No se pudo completar');
+        return null;
+    }
+};
+
 // Muestra UNA vez la contraseña que genero el vault, con boton para copiarla
 const mostrarContrasenaGenerada = (clave, nombre) => {
     const overlay = document.createElement('div');

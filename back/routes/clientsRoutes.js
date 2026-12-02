@@ -1,7 +1,7 @@
 const express = require('express');
 const authMiddleware = require('../middleware/authMiddleware');
 const { validateCreateClientInput } = require('../middleware/validators');
-const { createClient, getAllClients, getClientsByRole, getClientByUuid, updateClients } = require('../controllers/clientsProxyController');
+const { createClient, getAllClients, getClientsByRole, getClientByUuid, updateClients, accionUsuario } = require('../controllers/clientsProxyController');
 
 const router = express.Router();
 
@@ -14,5 +14,9 @@ router.get('/by-role', authMiddleware, getClientsByRole);
 // Un cliente consulta unicamente su propio registro (POST /logic/getClientByUuid con su uuid del JWT)
 router.get('/by-uuid', authMiddleware, getClientByUuid);
 router.post('/update', authMiddleware, authMiddleware.requireEditPermission, updateClients);
+// Administracion de usuarios: solo administradores completos (el vault vuelve a revisarlo)
+for (const accion of ['estado', 'rol', 'enlace', 'desbloquear']) {
+    router.post(`/${accion}`, authMiddleware, authMiddleware.requireAdmin, authMiddleware.requireEditPermission, accionUsuario(accion));
+}
 
 module.exports = router;

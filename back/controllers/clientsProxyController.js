@@ -129,4 +129,24 @@ const updateClients = async (req, res) => {
     }
 };
 
-module.exports = { createClient, getAllClients, getClientsByRole, getClientByUuid, updateClients };
+// Administracion de usuarios: POST /clients/estado | rol | enlace | desbloquear -> vault
+const RUTAS_USUARIO = { estado: '/usuarioEstado', rol: '/usuarioRol', enlace: '/usuarioEnlace', desbloquear: '/usuarioDesbloquear' };
+const accionUsuario = (accion) => async (req, res) => {
+    try {
+        const { uuid, activo, visual } = req.body || {};
+        const externalToken = crypto.decrypt(req.user.ts);
+        const response = await fetch(`${EXTERNAL_CLIENTS_BASE_URL}${RUTAS_USUARIO[accion]}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'token-gse': externalToken },
+            body: JSON.stringify({ uuid, activo, visual })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) return res.status(response.status).json({ message: data.error || data.message || 'No se pudo completar la accion' });
+        return res.status(200).json({ message: data.message });
+    } catch (error) {
+        console.error('Error en accionUsuario (proxy):', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de clientes' });
+    }
+};
+
+module.exports = { createClient, getAllClients, getClientsByRole, getClientByUuid, updateClients, accionUsuario };

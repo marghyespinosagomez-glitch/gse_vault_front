@@ -159,6 +159,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td class="client-name">${escapeHtml(getDisplayName(row.client))}</td>
                 <td>${escapeHtml(getDisplayEmail(row.client))}</td>
                 <td><span class="badge-typeauth ${typeAuthClass}">${escapeHtml(typeAuth)}</span></td>
+                <td><span class="badge-typeauth ${estadoUsuario(row.client).clase}">${escapeHtml(estadoUsuario(row.client).texto)}</span></td>
+                <td class="celda-fecha">${fechaCorta(row.client.ultimoIngreso)}</td>
                  <td class="actions-cell">
                     <button class="btn-dots" data-action="toggle-menu">⋮</button>
                     <div class="dropdown-menu">
@@ -168,6 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>'}
                           ${isViewOnly ? 'Ver' : 'Editar'}
                         </button>
+                        ${menuUsuario(row.client, { esPaginaAdmins: false })}
                     </div>
                  </td>
             `;
@@ -203,6 +206,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     tbody.addEventListener('click', (event) => {
+        // Opciones de administracion del usuario (estado, rol, enlace, desbloquear)
+        const opcion = event.target.closest('[data-user-action]');
+        if (opcion) {
+            const u = clients.find((x) => x.uuid === opcion.closest('tr').dataset.uuid);
+            opcion.closest('.dropdown-menu').classList.remove('show');
+            if (u) accionUsuario(opcion.dataset.userAction, u).then((cambios) => {
+                if (cambios) { Object.assign(u, cambios); clearCachedClients(); renderTable(); }
+            });
+            return;
+        }
         const dotsBtn = event.target.closest('[data-action="toggle-menu"]');
         const editBtn = event.target.closest('[data-action="edit"]');
 
