@@ -29,6 +29,9 @@ const vault = http.createServer((req, res) => {
         }
         if (req.url.endsWith('/getKeys')) return responder(200, { keys: [{ uuid: 'k1' }] });
         if (req.url.endsWith('/logic/auditoria')) return responder(200, { eventos: [{ id: 1, accion: 'llave.ver', filtros: body }], siguiente: null });
+        if (req.url.endsWith('/credencialCrear')) return responder(200, { credencial: { idCredencial: 'gsvc_1', nombre: body.nombre }, secreto: 'gsvs_x', recibido: body });
+        if (req.url.endsWith('/logic/credenciales')) return responder(200, { credenciales: [], recibido: body });
+        if (req.url.endsWith('/credencialRevocar')) return responder(200, { message: 'Credencial revocada', recibido: body });
         if (req.url.endsWith('/getHash')) return responder(200, { actual: { origen: 'archivo', config: { serv: { time_token: 8 } } }, versiones: [] });
         if (req.url.endsWith('/pedirCodigoConfirmacion')) return responder(200, { message: 'Te enviamos un código' });
         if (req.url.endsWith('/changeConfig')) return responder(200, { message: 'Configuración guardada', recibido: body });
@@ -238,4 +241,22 @@ test('configuracion: solo el superusuario; los cambios llegan al vault con el co
         { cambios: { 'a..b': 1 }, codigo: '123456' }
     ]) assert.equal((await pedir('POST', '/configuracion', { cookie: sup, body })).status, 400, JSON.stringify(body));
     assert.equal(llamadas.length, 0);
+});
+
+test('credenciales: llegan al vault con el token de la sesion; el admin visual solo lista', async () => {
+    const cliente = await entrar('ana@x');
+    const r = await pedir('POST', '/credenciales', { cookie: cliente, body: { idCliente: 'c9', nombre: 'Backend', ips: ['10.0.0.1'], hashSecreto: 'x' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.recibido, { idCliente: 'c9', nombre: 'Backend', ips: ['10.0.0.1'] });
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal(llamadas.at(-1).token, 'gseVault|token-ana@x');
+    assert.deepEqual((await pedir('GET', '/credenciales?idCliente=c9', { cookie: cliente })).body.recibido, { idCliente: 'c9' });
+    assert.deepEqual((await pedir('POST', '/credenciales/revocar', { cookie: cliente, body: { idCredencial: 'gsvc_1' } })).body.recibido, { idCredencial: 'gsvc_1' });
+    assert.equal((await pedir('GET', '/credenciales')).status, 401);
+
+    const visual = await entrar('admin-visual@x');
+    sesiones.leer(visual.split('=')[1]).usuario.visual = true;
+    assert.equal((await pedir('GET', '/credenciales?idCliente=c9', { cookie: visual })).status, 200);
+    assert.equal((await pedir('POST', '/credenciales', { cookie: visual, body: { nombre: 'x' } })).status, 403);
+    assert.equal((await pedir('POST', '/credenciales/revocar', { cookie: visual, body: { idCredencial: 'gsvc_1' } })).status, 403);
 });

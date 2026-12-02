@@ -1334,3 +1334,22 @@ select.form-control {
         left: 0;
     }
 }
+
+/* Credenciales de integracion */
+.cred-etiqueta-secreto {
+    margin-top: 16px;
+}
+
+.key-box [data-copiar] {
+    margin: 8px 0 4px;
+}
+
+.cred-aviso {
+    margin: 16px 0;
+    line-height: 1.4;
+}
+
+textarea.form-control {
+    resize: vertical;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}

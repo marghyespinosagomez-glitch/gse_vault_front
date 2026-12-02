@@ -231,6 +231,28 @@ const abrirCambioContrasena = () => {
     overlay.querySelector('#cc-actual').focus();
 };
 
+// "Credenciales" en el menu, despues de "Llaves" (todos: admin elige empresa, cliente ve las suyas)
+document.addEventListener('DOMContentLoaded', () => {
+    const nav = document.querySelector('.sidebar-nav');
+    if (!nav || document.getElementById('nav-credenciales')) return;
+    const llaves = nav.querySelector('a[href="./keys.html"]');
+    const enlace = document.createElement('a');
+    enlace.href = './credenciales.html';
+    enlace.id = 'nav-credenciales';
+    enlace.className = 'sidebar-link' + (location.pathname.endsWith('/credenciales.html') ? ' active' : '');
+    enlace.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <circle cx="8" cy="12" r="2.5"></circle>
+            <line x1="13" y1="10" x2="18" y2="10"></line>
+            <line x1="13" y1="14" x2="16" y2="14"></line>
+        </svg>
+        Credenciales`;
+    if (llaves && llaves.nextSibling) nav.insertBefore(enlace, llaves.nextSibling);
+    else nav.appendChild(enlace);
+});
+
 // "Auditoria" en el menu, solo para administradores (tambien el admin visual)
 document.addEventListener('DOMContentLoaded', () => {
     const nav = document.querySelector('.sidebar-nav');
