@@ -29,6 +29,9 @@ const vault = http.createServer((req, res) => {
         }
         if (req.url.endsWith('/getKeys')) return responder(200, { keys: [{ uuid: 'k1' }] });
         if (req.url.endsWith('/logic/auditoria')) return responder(200, { eventos: [{ id: 1, accion: 'llave.ver', filtros: body }], siguiente: null });
+        if (req.url.endsWith('/getHash')) return responder(200, { actual: { origen: 'archivo', config: { serv: { time_token: 8 } } }, versiones: [] });
+        if (req.url.endsWith('/pedirCodigoConfirmacion')) return responder(200, { message: 'Te enviamos un código' });
+        if (req.url.endsWith('/changeConfig')) return responder(200, { message: 'Configuración guardada', recibido: body });
         if (req.url.endsWith('/verificarAuditoria')) return responder(200, { ok: true, total: 1 });
         if (req.url.endsWith('/usuarioEstado')) return responder(200, { message: 'Usuario desactivado: ya no puede ingresar', recibido: body });
         if (req.url.endsWith('/usuarioRol')) return responder(409, { success: false, error: 'No puedes cambiar tu propio estado ni tu tipo de administrador' });
@@ -203,4 +206,36 @@ test('superusuario: entra como administrador con la marca superusuario', async (
     assert.equal(r.body.user.admin, true);
     // Puede ver la auditoria como cualquier administrador
     assert.equal((await pedir('GET', '/auditoria', { cookie: cookieDe(r.setCookie) })).status, 200);
+});
+
+test('configuracion: solo el superusuario; los cambios llegan al vault con el codigo', async () => {
+    const admin = await entrar('admin@x');
+    const cliente = await entrar('ana@x');
+    const sup = await entrar('super@x');
+    assert.equal((await pedir('GET', '/configuracion', { cookie: admin })).status, 403);
+    assert.equal((await pedir('GET', '/configuracion', { cookie: cliente })).status, 403);
+    assert.equal((await pedir('POST', '/configuracion/codigo', { cookie: admin })).status, 403);
+    assert.equal((await pedir('GET', '/configuracion')).status, 401);
+
+    const r = await pedir('GET', '/configuracion', { cookie: sup });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.actual.config.serv.time_token, 8);
+    assert.equal((await pedir('POST', '/configuracion/codigo', { cookie: sup })).status, 200);
+
+    const ok = await pedir('POST', '/configuracion', { cookie: sup, body: { cambios: { 'serv.time_token': 9 }, codigo: '123456' } });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(ok.body.recibido, { 'serv.time_token': 9, codigoConfirmacion: '123456' });
+
+    // Lo que no sirve ni llega al vault
+    llamadas.length = 0;
+    for (const body of [
+        { cambios: {}, codigo: '123456' },
+        { cambios: { 'serv.time_token': 9 } },
+        { cambios: { 'serv.time_token': 9 }, codigo: '12' },
+        { cambios: { 'serv.x': { a: 1 } }, codigo: '123456' },
+        { cambios: { 'codigoConfirmacion': '1' }, codigo: '123456' },
+        { cambios: { '__proto__.x': 1 }, codigo: '123456' },
+        { cambios: { 'a..b': 1 }, codigo: '123456' }
+    ]) assert.equal((await pedir('POST', '/configuracion', { cookie: sup, body })).status, 400, JSON.stringify(body));
+    assert.equal(llamadas.length, 0);
 });
