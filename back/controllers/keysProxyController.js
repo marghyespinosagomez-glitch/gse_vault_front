@@ -203,4 +203,19 @@ const resolveDelete = async (req, res) => {
     }
 };
 
-module.exports = { createKey, getKeys, viewKey, requestDelete, resolveDelete };
+// GET /keys/historial?uuid=: lo que paso con una llave (el vault revisa que sea del usuario)
+const keyHistory = async (req, res) => {
+    try {
+        const uuid = req.query.uuid;
+        if (!uuid || typeof uuid !== 'string') return res.status(400).json({ message: 'Falta el uuid de la llave' });
+        const externalToken = crypto.decrypt(req.user.ts);
+        const { status, data } = await externalPost('/historialLlave', { uuid }, externalToken);
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || 'No se pudo cargar el historial' });
+        return res.status(200).json({ uuid: data.uuid, eventos: data.eventos || [] });
+    } catch (error) {
+        console.error('Error en keyHistory (proxy):', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves' });
+    }
+};
+
+module.exports = { createKey, getKeys, viewKey, requestDelete, resolveDelete, keyHistory };

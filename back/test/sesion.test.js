@@ -30,6 +30,7 @@ const vault = http.createServer((req, res) => {
         if (req.url.endsWith('/getKeys')) return responder(200, { keys: [{ uuid: 'k1' }] });
         if (req.url.endsWith('/logic/auditoria')) return responder(200, { eventos: [{ id: 1, accion: 'llave.ver', filtros: body }], siguiente: null });
         if (req.url.endsWith('/verificarAuditoria')) return responder(200, { ok: true, total: 1 });
+        if (req.url.endsWith('/historialLlave')) return body.uuid === 'k1' ? responder(200, { uuid: 'k1', eventos: [{ accion: 'llave.crear' }] }) : responder(404, { success: false, error: 'El identificador de la llave ingresada no existe' });
         if (req.url.endsWith('/cambiarContrasena')) return responder(200, { message: 'ok' });
         if (req.url.endsWith('/restablecerContrasena')) return responder(200, { message: 'ok', idClient: 'u1' });
         responder(404, {});
@@ -168,4 +169,14 @@ test('auditoria: solo administradores; los filtros llegan al vault y nada mas', 
     const cliente = await entrar('ana@x');
     assert.equal((await pedir('GET', '/auditoria', { cookie: cliente })).status, 403);
     assert.equal((await pedir('GET', '/auditoria')).status, 401);
+});
+
+test('historial de una llave: pasa el uuid al vault y respeta su respuesta', async () => {
+    const cookie = await entrar('ana@x');
+    const ok = await pedir('GET', '/keys/historial?uuid=k1', { cookie });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(ok.body.eventos, [{ accion: 'llave.crear' }]);
+    assert.equal((await pedir('GET', '/keys/historial?uuid=ajena', { cookie })).status, 404);
+    assert.equal((await pedir('GET', '/keys/historial', { cookie })).status, 400);
+    assert.equal((await pedir('GET', '/keys/historial?uuid=k1')).status, 401);
 });

@@ -154,6 +154,79 @@ document.addEventListener('DOMContentLoaded', () => {
     const solicitudPendiente = (key) => Boolean(key.solicitudEliminacion && key.solicitudEliminacion.estado === 'pendiente');
     const llaveActiva = (key) => key.state !== false && !key.deleteDate && !key.deactiveDate;
 
+    // ---------- Historial de una llave ----------
+    const ETIQUETAS_HISTORIAL = {
+        'llave.crear': 'Creada',
+        'llave.rotar': 'Rotó (llave nueva)',
+        'llave.editar': 'Desactivada',
+        'llave.borrar': 'Eliminada',
+        'llave.ver': 'Alguien vio la llave',
+        'llave.leer': 'Entregada',
+        'llave.solicitarEliminacion': 'Eliminación solicitada',
+        'llave.resolverSolicitud': 'Solicitud resuelta'
+    };
+
+    function textoEvento(e) {
+        const d = e.detalles || {};
+        let texto = ETIQUETAS_HISTORIAL[e.accion] || e.accion;
+        if (e.accion === 'llave.resolverSolicitud') texto = d.aprobada ? 'Solicitud aprobada: llave eliminada' : 'Solicitud rechazada';
+        if (e.resultado !== 'ok') texto += e.resultado === 'denegado' ? ' (denegado)' : ' (con error)';
+        const extra = [];
+        if (d.motivo && e.accion !== 'llave.rotar') extra.push(`Motivo: ${d.motivo}`);
+        if (d.respuesta) extra.push(`Comentario: ${d.respuesta}`);
+        if (e.accion === 'llave.rotar') extra.push('Rotación automática al vencer');
+        return { texto, extra: extra.join(' · ') };
+    }
+
+    async function abrirHistorial(keyUuid) {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay show';
+        overlay.innerHTML = `
+            <div class="modal-box historial-box">
+                <div class="modal-header">
+                    <h2 class="modal-title">Historial de la llave</h2>
+                    <button type="button" class="modal-close" data-action="close">&times;</button>
+                </div>
+                <p class="form-hint mono historial-uuid"></p>
+                <div class="historial-lista"><p class="form-hint">Cargando...</p></div>
+            </div>`;
+        overlay.querySelector('.historial-uuid').textContent = keyUuid;
+        const cerrar = () => overlay.remove();
+        overlay.querySelector('[data-action="close"]').addEventListener('click', cerrar);
+        overlay.addEventListener('click', (ev) => { if (ev.target === overlay) cerrar(); });
+        document.body.appendChild(overlay);
+
+        const lista = overlay.querySelector('.historial-lista');
+        try {
+            const data = await apiFetch(`/keys/historial?uuid=${encodeURIComponent(keyUuid)}`, { method: 'GET' });
+            const eventos = data.eventos || [];
+            if (!eventos.length) {
+                lista.innerHTML = '<p class="form-hint">Todavía no hay eventos registrados para esta llave.</p>';
+                return;
+            }
+            lista.innerHTML = '<ol class="linea-tiempo"></ol>';
+            const ol = lista.querySelector('ol');
+            eventos.forEach((e) => {
+                const { texto, extra } = textoEvento(e);
+                const fecha = new Date(e.ts);
+                const quien = e.actorTipo === 'sistema' ? 'Sistema' : (e.actorId || 'sin sesión');
+                const li = document.createElement('li');
+                li.className = `evento-${e.resultado}`;
+                li.innerHTML = `
+                    <div class="evento-titulo">${escapeHtml(texto)}</div>
+                    <div class="evento-meta">${escapeHtml(fecha.toLocaleString('es-CO'))} · ${escapeHtml(quien)}</div>
+                    ${extra ? `<div class="evento-extra">${escapeHtml(extra)}</div>` : ''}`;
+                ol.appendChild(li);
+            });
+        } catch (error) {
+            lista.innerHTML = '';
+            const p = document.createElement('p');
+            p.className = 'form-hint';
+            p.textContent = `No se pudo cargar el historial: ${error.message}`;
+            lista.appendChild(p);
+        }
+    }
+
     function accionesDeLlave(key) {
         const partes = [];
         // Ver la llave: solo quien puede (el vault vuelve a revisar el permiso y lo audita)
@@ -183,7 +256,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 partes.push('<button type="button" class="btn-key btn-rechazar" data-action="request-delete">Solicitar eliminación</button>');
             }
         }
-        return partes.length ? `<div class="acciones-flex">${partes.join('')}</div>` : '<span class="text-muted">-</span>';
+        partes.push('<button type="button" class="btn-key btn-historial" data-action="history">Historial</button>');
+        return `<div class="acciones-flex">${partes.join('')}</div>`;
     }
 
     function pintarAvisoSolicitudes() {
@@ -420,6 +494,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tbody.addEventListener('click', (event) => {
         const accion = event.target.closest('[data-action]');
         const fila = accion && accion.closest('tr');
+        if (accion && fila && accion.dataset.action === 'history') return abrirHistorial(fila.dataset.keyUuid);
         if (accion && fila && accion.dataset.action === 'request-delete') return solicitarEliminacion(fila.dataset.keyUuid);
         if (accion && fila && accion.dataset.action === 'approve-delete') return resolverSolicitud(fila.dataset.keyUuid, true);
         if (accion && fila && accion.dataset.action === 'reject-delete') return resolverSolicitud(fila.dataset.keyUuid, false);
