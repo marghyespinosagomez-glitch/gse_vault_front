@@ -42,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'credencial.crear': 'Creó una credencial de integración',
         'credencial.listar': 'Consultó credenciales',
         'credencial.revocar': 'Revocó una credencial de integración',
+        'credencial.token': 'El backend de la empresa pidió un token',
         'huella.descifrar': 'Verificó una huella',
         'huella.traducir': 'Tradujo una huella',
         'token.emitir': 'Pidió token del SDK',
@@ -85,10 +86,23 @@ document.addEventListener('DOMContentLoaded', () => {
         const d = e.detalles || {};
         const partes = Object.entries(d)
             .filter(([k]) => k !== 'status')
-            .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
+            .map(([k, v]) => (k === 'motivo' && MOTIVOS[v]
+                ? `motivo: ${MOTIVOS[v]}`
+                : `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`));
         if (e.ip) partes.push(`IP: ${e.ip}`);
         return escapeHtml(partes.join(' · ') || '-');
     }
+
+    // Por que se nego un token a una credencial (credencial.token)
+    const MOTIVOS = {
+        formato: 'datos con formato incorrecto',
+        secreto: 'identificador o secreto incorrectos',
+        revocada: 'credencial revocada',
+        ip: 'IP no permitida',
+        empresa: 'empresa desactivada',
+        bloqueo: 'bloqueada por intentos fallidos',
+        limite: 'demasiados tokens por minuto',
+    };
 
     function fila(e) {
         const r = RESULTADOS[e.resultado] || { texto: e.resultado, clase: 'simple' };
