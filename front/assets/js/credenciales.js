@@ -80,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             credenciales = [];
             mostrarVacio('');
-            showResultModal(`No se pudieron cargar las credenciales: ${error.message}`, 'danger', 'Error al cargar');
+            if (!esSinDatos(error)) showResultModal(`No se pudieron cargar las credenciales: ${error.message}`, 'danger', 'Error al cargar');
         }
     }
 
@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             empresas = (await fetchAllClientsCached()).filter((c) => c.rol === 'cliente');
         } catch (error) {
-            showResultModal(`No se pudo cargar la lista de empresas: ${error.message}`, 'danger', 'Error al cargar');
+            if (!esSinDatos(error)) showResultModal(`No se pudo cargar la lista de empresas: ${error.message}`, 'danger', 'Error al cargar');
         }
         empresas.sort((a, b) => String(a.nameApp || a.email).localeCompare(String(b.nameApp || b.email), 'es'));
         selEmpresa.innerHTML = '<option value="">Elige una empresa</option>' + empresas.map((c) =>
@@ -244,7 +244,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             data = await apiFetch(`/credenciales/llave-huella?idCliente=${encodeURIComponent(idCliente)}`, { method: 'GET' });
         } catch (error) {
-            huellaVacio.textContent = `No se pudo cargar la llave de huella: ${error.message}`;
+            huellaVacio.textContent = esSinDatos(error) ? '' : `No se pudo cargar la llave de huella: ${error.message}`;
             return;
         }
         if (idCliente !== empresaActual()) return; // cambiaron de empresa mientras cargaba

@@ -94,6 +94,11 @@ const apiFetch = async (path, options = {}) => {
     return data;
 };
 
+// Una lista vacia no es una falla: el vault responde 404 cuando no hay llaves, clientes
+// o registros. En ese caso la pantalla queda vacia, sin ventana emergente; la ventana
+// se deja para lo que de verdad fallo.
+const esSinDatos = (error) => Boolean(error && error.status === 404);
+
 const showAlert = (element, message, type = 'danger') => {
     element.textContent = message;
     element.className = `alert alert-${type} show`;

@@ -520,7 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await apiFetch(`/keys/list${query}`, { method: 'GET' });
             return Array.isArray(data.keys) ? data.keys : [];
         } catch (error) {
-            showResultModal(`No se pudo cargar la lista de llaves: ${error.message}`, 'danger', 'Error al cargar llaves');
+            if (!esSinDatos(error)) showResultModal(`No se pudo cargar la lista de llaves: ${error.message}`, 'danger', 'Error al cargar llaves');
             return [];
         }
     }
@@ -530,7 +530,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Cacheada en sessionStorage: solo se pide al backend una vez por sesion
             return await fetchAllClientsCached();
         } catch (error) {
-            showResultModal(`No se pudo cargar la lista de clientes: ${error.message}`, 'danger', 'Error al cargar clientes');
+            if (!esSinDatos(error)) showResultModal(`No se pudo cargar la lista de clientes: ${error.message}`, 'danger', 'Error al cargar clientes');
             return [];
         }
     }

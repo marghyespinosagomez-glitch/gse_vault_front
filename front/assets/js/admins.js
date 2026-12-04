@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await apiFetch('/clients/by-role?rol=admin', { method: 'GET' });
             return Array.isArray(data.clientes) ? data.clientes : [];
         } catch (error) {
-            showResultModal(`No se pudo cargar la lista de administradores: ${error.message}`, 'danger', 'Error al cargar administradores');
+            if (!esSinDatos(error)) showResultModal(`No se pudo cargar la lista de administradores: ${error.message}`, 'danger', 'Error al cargar administradores');
             return [];
         }
     }

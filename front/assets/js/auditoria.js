@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
             btnMas.style.display = siguiente ? '' : 'none';
             vacio.style.display = tbody.children.length ? 'none' : 'block';
         } catch (error) {
-            showResultModal(`No se pudo cargar la auditoría: ${error.message}`, 'danger', 'Error');
+            if (!esSinDatos(error)) showResultModal(`No se pudo cargar la auditoría: ${error.message}`, 'danger', 'Error');
         }
     }
 

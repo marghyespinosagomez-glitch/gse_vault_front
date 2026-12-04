@@ -101,7 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await apiFetch(path, { method: 'GET' });
             return Array.isArray(data.clientes) ? data.clientes : [];
         } catch (error) {
-            showResultModal(`No se pudo cargar la lista de clientes: ${error.message}`, 'danger', 'Error al cargar clientes');
+            if (!esSinDatos(error)) showResultModal(`No se pudo cargar la lista de clientes: ${error.message}`, 'danger', 'Error al cargar clientes');
             return [];
         }
     }
