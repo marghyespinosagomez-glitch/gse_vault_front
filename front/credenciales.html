@@ -87,6 +87,34 @@
             </table>
             <div id="cred-vacio" class="empty-state" style="display: none;"></div>
         </div>
+
+        <div id="seccion-huella" style="display: none;">
+            <div class="config-cabecera">
+                <div>
+                    <h2 class="heading">Llave de huella (opcional)</h2>
+                    <p class="subtitle">Solo la usan las empresas que envían la huella en sobre GSV1. Cambia sola cada <span id="huella-dias">30</span> días. Si se pierde o roban un equipo, rótala ya.</p>
+                </div>
+            </div>
+            <div class="toolbar">
+                <button type="button" id="btn-rotar" class="btn btn-outline btn-inline" style="display: none;">Rotar ya</button>
+                <button type="button" id="btn-rotar-cortar" class="btn btn-danger btn-inline" style="display: none;">Rotar y cortar la anterior</button>
+            </div>
+            <div class="table-card">
+                <table class="clients-table">
+                    <thead>
+                        <tr>
+                            <th>Versión</th>
+                            <th>Huella de la llave</th>
+                            <th>Estado</th>
+                            <th>Creada</th>
+                            <th>Próximo cambio / sirve hasta</th>
+                        </tr>
+                    </thead>
+                    <tbody id="huella-tbody"></tbody>
+                </table>
+                <div id="huella-vacio" class="empty-state" style="display: none;"></div>
+            </div>
+        </div>
     </div>
     </main>
 

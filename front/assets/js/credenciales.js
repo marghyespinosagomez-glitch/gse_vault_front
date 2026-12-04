@@ -20,6 +20,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const vacio = document.getElementById('cred-vacio');
 
     let credenciales = [];
+    const seccionHuella = document.getElementById('seccion-huella');
+    const huellaTbody = document.getElementById('huella-tbody');
+    const huellaVacio = document.getElementById('huella-vacio');
+    const btnRotar = document.getElementById('btn-rotar');
+    const btnRotarCortar = document.getElementById('btn-rotar-cortar');
 
     const empresaActual = () => (esAdmin ? selEmpresa.value : usuario.uuid);
 
@@ -60,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function cargar() {
         const idCliente = empresaActual();
+        cargarHuella(idCliente);
         btnNueva.style.display = puedeEditar && idCliente ? '' : 'none';
         if (!idCliente) {
             credenciales = [];
@@ -217,6 +223,83 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         document.body.appendChild(overlay);
     }
+
+    // ---------- Llave de huella (GSV1) ----------
+    const ESTADOS_HUELLA = {
+        activa: ['Activa', 'success'],
+        retiro: ['Anterior: aún abre huellas', 'simple'],
+        cortada: ['Cortada', 'danger'],
+        vencida: ['Vencida', 'simple'],
+    };
+
+    async function cargarHuella(idCliente) {
+        seccionHuella.style.display = idCliente ? '' : 'none';
+        btnRotar.style.display = 'none';
+        btnRotarCortar.style.display = 'none';
+        if (!idCliente) return;
+        huellaTbody.innerHTML = '';
+        huellaVacio.textContent = 'Cargando...';
+        huellaVacio.style.display = 'block';
+        let data;
+        try {
+            data = await apiFetch(`/credenciales/llave-huella?idCliente=${encodeURIComponent(idCliente)}`, { method: 'GET' });
+        } catch (error) {
+            huellaVacio.textContent = `No se pudo cargar la llave de huella: ${error.message}`;
+            return;
+        }
+        if (idCliente !== empresaActual()) return; // cambiaron de empresa mientras cargaba
+        document.getElementById('huella-dias').textContent = data.rotacionDias || 30;
+        const versiones = Array.isArray(data.versiones) ? data.versiones : [];
+        const hayActiva = versiones.some((v) => v.estado === 'activa');
+        if (puedeEditar) {
+            btnRotar.style.display = '';
+            btnRotar.textContent = hayActiva ? 'Rotar ya' : 'Crear llave';
+            btnRotarCortar.style.display = hayActiva ? '' : 'none';
+        }
+        if (!versiones.length) {
+            huellaVacio.textContent = 'Esta empresa todavía no tiene llave de huella: se crea sola la primera vez que su backend la pide.';
+            return;
+        }
+        huellaVacio.style.display = 'none';
+        huellaTbody.innerHTML = versiones.map((v) => {
+            const [texto, clase] = ESTADOS_HUELLA[v.estado] || [v.estado, 'simple'];
+            const hasta = v.estado === 'activa' ? v.rotaDespuesDe : v.retiroHasta;
+            return `<tr>
+                <td>${escapeHtml(String(v.version))}</td>
+                <td><span class="mono">${escapeHtml(v.kid || '')}</span></td>
+                <td><span class="badge-typeauth ${clase}">${escapeHtml(texto)}</span></td>
+                <td class="celda-fecha">${fechaCorta(v.creada)}</td>
+                <td class="celda-fecha">${fechaCorta(hasta)}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    async function rotar(cortar) {
+        const idCliente = empresaActual();
+        if (!idCliente) return;
+        const ok = await confirmar(cortar
+            ? {
+                titulo: 'Rotar y cortar la llave anterior',
+                mensaje: 'Se crea una llave nueva y las anteriores dejan de abrir huellas en este momento. Úsalo si se perdió o robaron un equipo. Las huellas que estén en camino con la llave anterior fallarán y el backend de la empresa tendrá que pedir la llave nueva.',
+                boton: 'Rotar y cortar',
+                peligro: true
+            }
+            : {
+                titulo: 'Rotar la llave de huella',
+                mensaje: 'Se crea una llave nueva. La anterior sigue abriendo huellas durante la gracia, para las que se cifraron justo antes del cambio.',
+                boton: 'Rotar'
+            });
+        if (!ok) return;
+        try {
+            const data = await apiFetch('/credenciales/rotar-llave-huella', { method: 'POST', body: JSON.stringify({ idCliente, cortar }) });
+            showResultModal(data.mensaje || 'Llave rotada', 'success', 'Llave de huella');
+        } catch (error) {
+            showResultModal(error.message, 'danger', 'No se pudo rotar');
+        }
+        cargarHuella(idCliente);
+    }
+    btnRotar.addEventListener('click', () => rotar(false));
+    btnRotarCortar.addEventListener('click', () => rotar(true));
 
     (async () => {
         if (esAdmin) await cargarEmpresas();

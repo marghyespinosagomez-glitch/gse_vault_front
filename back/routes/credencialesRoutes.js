@@ -41,4 +41,14 @@ router.post('/', authMiddleware, authMiddleware.requireEditPermission, (req, res
 router.post('/revocar', authMiddleware, authMiddleware.requireEditPermission, (req, res) =>
     alVault(req, res, '/credencialRevocar', { idCredencial: texto((req.body || {}).idCredencial, 100) }));
 
+// Llave de huella (GSV1) de la empresa: ver versiones y rotar ya
+// GET /credenciales/llave-huella?idCliente=...
+router.get('/llave-huella', authMiddleware, (req, res) => alVault(req, res, '/llaveHuella', { idCliente: texto(req.query.idCliente, 100) }));
+
+// POST /credenciales/rotar-llave-huella { idCliente, cortar }
+router.post('/rotar-llave-huella', authMiddleware, authMiddleware.requireEditPermission, (req, res) => {
+    const b = req.body || {};
+    return alVault(req, res, '/rotarLlaveHuella', { idCliente: texto(b.idCliente, 100), cortar: b.cortar === true });
+});
+
 module.exports = router;

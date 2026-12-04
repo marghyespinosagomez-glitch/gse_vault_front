@@ -42,6 +42,8 @@ document.addEventListener('DOMContentLoaded', () => {
         'credencial.crear': 'Creó una credencial de integración',
         'credencial.listar': 'Consultó credenciales',
         'credencial.revocar': 'Revocó una credencial de integración',
+        'llaveHuella.ver': 'Vio la llave de huella de una empresa',
+        'llaveHuella.rotar': 'Rotó la llave de huella de una empresa',
         'credencial.token': 'El backend de la empresa pidió un token',
         'huella.descifrar': 'Verificó una huella',
         'huella.traducir': 'Tradujo una huella',

@@ -32,6 +32,8 @@ const vault = http.createServer((req, res) => {
         if (req.url.endsWith('/credencialCrear')) return responder(200, { credencial: { idCredencial: 'gsvc_1', nombre: body.nombre }, secreto: 'gsvs_x', recibido: body });
         if (req.url.endsWith('/logic/credenciales')) return responder(200, { credenciales: [], recibido: body });
         if (req.url.endsWith('/credencialRevocar')) return responder(200, { message: 'Credencial revocada', recibido: body });
+        if (req.url.endsWith('/llaveHuella')) return responder(200, { versiones: [], recibido: body });
+        if (req.url.endsWith('/rotarLlaveHuella')) return responder(200, { version: 2, cortadas: [], recibido: body });
         if (req.url.endsWith('/getHash')) return responder(200, { actual: { origen: 'archivo', config: { serv: { time_token: 8 } } }, versiones: [] });
         if (req.url.endsWith('/pedirCodigoConfirmacion')) return responder(200, { message: 'Te enviamos un código' });
         if (req.url.endsWith('/changeConfig')) return responder(200, { message: 'Configuración guardada', recibido: body });
@@ -259,4 +261,19 @@ test('credenciales: llegan al vault con el token de la sesion; el admin visual s
     assert.equal((await pedir('GET', '/credenciales?idCliente=c9', { cookie: visual })).status, 200);
     assert.equal((await pedir('POST', '/credenciales', { cookie: visual, body: { nombre: 'x' } })).status, 403);
     assert.equal((await pedir('POST', '/credenciales/revocar', { cookie: visual, body: { idCredencial: 'gsvc_1' } })).status, 403);
+});
+
+test('llave de huella: ver y rotar llegan al vault; cortar solo si es true; el admin visual solo ve', async () => {
+    const cliente = await entrar('ana@x');
+    assert.deepEqual((await pedir('GET', '/credenciales/llave-huella?idCliente=c9', { cookie: cliente })).body.recibido, { idCliente: 'c9' });
+    const r = await pedir('POST', '/credenciales/rotar-llave-huella', { cookie: cliente, body: { idCliente: 'c9', cortar: true, extra: 'x' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.recibido, { idCliente: 'c9', cortar: true });
+    assert.deepEqual((await pedir('POST', '/credenciales/rotar-llave-huella', { cookie: cliente, body: { idCliente: 'c9', cortar: 'si' } })).body.recibido, { idCliente: 'c9', cortar: false });
+    assert.equal((await pedir('GET', '/credenciales/llave-huella?idCliente=c9')).status, 401);
+
+    const visual = await entrar('admin-visual@x');
+    sesiones.leer(visual.split('=')[1]).usuario.visual = true;
+    assert.equal((await pedir('GET', '/credenciales/llave-huella?idCliente=c9', { cookie: visual })).status, 200);
+    assert.equal((await pedir('POST', '/credenciales/rotar-llave-huella', { cookie: visual, body: { idCliente: 'c9' } })).status, 403);
 });
