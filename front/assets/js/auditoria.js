@@ -39,6 +39,8 @@ document.addEventListener('DOMContentLoaded', () => {
         'llave.ver': 'Vio una llave',
         'llave.solicitarEliminacion': 'Solicitó eliminar una llave',
         'llave.resolverSolicitud': 'Resolvió una solicitud de eliminación',
+        'llave.solicitarDestruccion': 'Pidió destruir una llave',
+        'llave.resolverDestruccion': 'Resolvió la destrucción de una llave',
         'credencial.crear': 'Creó una credencial de integración',
         'credencial.listar': 'Consultó credenciales',
         'credencial.revocar': 'Revocó una credencial de integración',

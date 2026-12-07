@@ -121,6 +121,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Usa el estado que reporte el servicio externo y, si no viene, lo deduce de la vigencia
     function getKeyStatus(key) {
+        // Destruida: ya no tiene material (lo que se cifro con ella no abre)
+        if (key.destroyedDate) return { label: 'Destruida', variant: 'danger' };
         const reported = key.state ?? key.status ?? key.estado ?? key.active ?? key.enabled ?? key.activo;
 
         if (typeof reported === 'boolean') {
@@ -154,6 +156,105 @@ document.addEventListener('DOMContentLoaded', () => {
     const solicitudPendiente = (key) => Boolean(key.solicitudEliminacion && key.solicitudEliminacion.estado === 'pendiente');
     const llaveActiva = (key) => key.state !== false && !key.deleteDate && !key.deactiveDate;
 
+    // ---------- Destruccion (solo administradores) ----------
+    // Una llave desactivada hace N dias (30 por defecto) se puede destruir: un administrador
+    // la pide y otro la aprueba con el codigo de su correo. El vault revisa todo.
+    let destrucciones = { diasAntesDeDestruir: 30, pendientes: [], destruibles: [] };
+    const destruccionPendiente = (key) => Boolean(key.destruccion && key.destruccion.estado === 'pendiente' && !key.destroyedDate);
+    const esDestruible = (key) => destrucciones.destruibles.some((k) => k.uuid === key.uuid);
+
+    async function cargarDestrucciones() {
+        if (!canViewAllClients) return;
+        try {
+            const data = await apiFetch('/keys/destrucciones', { method: 'GET' });
+            destrucciones = {
+                diasAntesDeDestruir: data.diasAntesDeDestruir || 30,
+                pendientes: Array.isArray(data.pendientes) ? data.pendientes : [],
+                destruibles: Array.isArray(data.destruibles) ? data.destruibles : []
+            };
+        } catch (error) {
+            if (!esSinDatos(error)) showResultModal(`No se pudieron cargar las destrucciones: ${error.message}`, 'danger', 'Error al cargar');
+        }
+    }
+
+    async function solicitarDestruccion(keyUuid) {
+        const motivo = await pedirTexto({
+            titulo: 'Pedir destrucción de la llave',
+            mensaje: 'Al destruirla se borra para siempre: las huellas que se cifraron con ella ya no se podrán abrir. Otro administrador debe aprobarlo.',
+            etiqueta: 'Motivo',
+            obligatorio: true,
+            boton: 'Pedir destrucción',
+            claseBoton: 'btn-danger'
+        });
+        if (motivo === null) return;
+        try {
+            await apiFetch('/keys/destruccion/solicitar', { method: 'POST', body: JSON.stringify({ uuid: keyUuid, motivo }) });
+            await recargarLlaves();
+            showResultModal('La solicitud quedó registrada. Otro administrador la debe aprobar.', 'success', 'Destrucción pedida');
+        } catch (error) {
+            showResultModal(`No se pudo pedir la destrucción: ${error.message}`, 'danger', 'Error');
+        }
+    }
+
+    async function aprobarDestruccion(keyUuid) {
+        const key = keys.find((k) => k.uuid === keyUuid) || {};
+        const motivo = (key.destruccion && key.destruccion.motivo) || '';
+        const respuesta = await pedirTexto({
+            titulo: 'Aprobar la destrucción',
+            mensaje: 'La llave se borrará para siempre y lo que se cifró con ella ya no se podrá abrir. Te enviaremos un código al correo para confirmar.'
+                + (motivo ? ` Motivo: "${motivo}"` : ''),
+            etiqueta: 'Comentario (opcional)',
+            obligatorio: false,
+            boton: 'Enviarme el código',
+            claseBoton: 'btn-danger'
+        });
+        if (respuesta === null) return;
+        try {
+            await apiFetch('/keys/destruccion/codigo', { method: 'POST', body: '{}' });
+        } catch (error) {
+            showResultModal(`No se pudo enviar el código: ${error.message}`, 'danger', 'Error');
+            return;
+        }
+        const codigo = await pedirTexto({
+            titulo: 'Confirmar la destrucción',
+            mensaje: 'Escribe el código de 6 dígitos que te llegó al correo.',
+            etiqueta: 'Código',
+            obligatorio: true,
+            boton: 'Destruir la llave',
+            claseBoton: 'btn-danger'
+        });
+        if (codigo === null) return;
+        try {
+            await apiFetch('/keys/destruccion/resolver', {
+                method: 'POST',
+                body: JSON.stringify({ uuid: keyUuid, aprobar: true, respuesta, codigoConfirmacion: codigo.replace(/\s+/g, '') })
+            });
+            await recargarLlaves();
+            showResultModal('La llave fue destruida.', 'success', 'Llave destruida');
+        } catch (error) {
+            showResultModal(`No se pudo destruir la llave: ${error.message}`, 'danger', 'Error');
+        }
+    }
+
+    async function rechazarDestruccion(keyUuid) {
+        const respuesta = await pedirTexto({
+            titulo: 'Rechazar la destrucción',
+            mensaje: 'La llave queda como está (desactivada) y se puede volver a pedir.',
+            etiqueta: 'Comentario (opcional)',
+            obligatorio: false,
+            boton: 'Rechazar',
+            claseBoton: 'btn-primary'
+        });
+        if (respuesta === null) return;
+        try {
+            await apiFetch('/keys/destruccion/resolver', { method: 'POST', body: JSON.stringify({ uuid: keyUuid, aprobar: false, respuesta }) });
+            await recargarLlaves();
+            showResultModal('La solicitud de destrucción fue rechazada.', 'success', 'Solicitud resuelta');
+        } catch (error) {
+            showResultModal(`No se pudo rechazar: ${error.message}`, 'danger', 'Error');
+        }
+    }
+
     // ---------- Historial de una llave ----------
     const ETIQUETAS_HISTORIAL = {
         'llave.crear': 'Creada',
@@ -163,13 +264,16 @@ document.addEventListener('DOMContentLoaded', () => {
         'llave.ver': 'Alguien vio la llave',
         'llave.leer': 'Entregada',
         'llave.solicitarEliminacion': 'Eliminación solicitada',
-        'llave.resolverSolicitud': 'Solicitud resuelta'
+        'llave.resolverSolicitud': 'Solicitud resuelta',
+        'llave.solicitarDestruccion': 'Destrucción pedida',
+        'llave.resolverDestruccion': 'Destrucción resuelta'
     };
 
     function textoEvento(e) {
         const d = e.detalles || {};
         let texto = ETIQUETAS_HISTORIAL[e.accion] || e.accion;
         if (e.accion === 'llave.resolverSolicitud') texto = d.aprobada ? 'Solicitud aprobada: llave eliminada' : 'Solicitud rechazada';
+        if (e.accion === 'llave.resolverDestruccion') texto = d.destruida ? 'Llave destruida (aprobada)' : 'Destrucción rechazada';
         if (e.resultado !== 'ok') texto += e.resultado === 'denegado' ? ' (denegado)' : ' (con error)';
         const extra = [];
         if (d.motivo && e.accion !== 'llave.rotar') extra.push(`Motivo: ${d.motivo}`);
@@ -239,6 +343,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     Ver llave
                 </button>`);
         }
+        if (destruccionPendiente(key)) {
+            const quien = key.destruccion.pedidaPor === ownUuid ? ' (la pediste tú)' : '';
+            partes.push(`<span class="badge-typeauth danger" title="${escapeHtml('Motivo: ' + (key.destruccion.motivo || '-'))}">Destrucción pendiente${quien}</span>`);
+            if (isAdmin) {
+                if (key.destruccion.pedidaPor !== ownUuid) {
+                    partes.push('<button type="button" class="btn-key btn-aprobar" data-action="approve-destroy">Aprobar destrucción</button>');
+                }
+                partes.push('<button type="button" class="btn-key btn-rechazar" data-action="reject-destroy">Rechazar</button>');
+            }
+        } else if (isAdmin && esDestruible(key)) {
+            partes.push('<button type="button" class="btn-key btn-rechazar" data-action="request-destroy">Destruir</button>');
+        }
         if (solicitudPendiente(key)) {
             partes.push('<span class="badge-typeauth other">Eliminación pendiente</span>');
             if (isAdmin) {
@@ -263,10 +379,16 @@ document.addEventListener('DOMContentLoaded', () => {
     function pintarAvisoSolicitudes() {
         const aviso = document.getElementById('solicitudes-aviso');
         const pendientes = canViewAllClients ? keys.filter(solicitudPendiente).length : 0;
-        aviso.style.display = pendientes ? '' : 'none';
-        aviso.textContent = pendientes === 1
+        const destruir = canViewAllClients ? keys.filter(destruccionPendiente).length : 0;
+        const textos = [];
+        if (pendientes) textos.push(pendientes === 1
             ? 'Hay 1 solicitud de eliminación de llave pendiente de revisión.'
-            : `Hay ${pendientes} solicitudes de eliminación de llaves pendientes de revisión.`;
+            : `Hay ${pendientes} solicitudes de eliminación de llaves pendientes de revisión.`);
+        if (destruir) textos.push(destruir === 1
+            ? 'Hay 1 llave con destrucción pendiente de aprobar.'
+            : `Hay ${destruir} llaves con destrucción pendiente de aprobar.`);
+        aviso.style.display = textos.length ? '' : 'none';
+        aviso.textContent = textos.join(' ');
     }
 
     // Modal con un campo de texto; devuelve el texto o null si se cancela
@@ -310,6 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function recargarLlaves() {
         keys = await fetchKeys();
+        await cargarDestrucciones();
         renderTable();
     }
 
@@ -498,6 +621,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (accion && fila && accion.dataset.action === 'request-delete') return solicitarEliminacion(fila.dataset.keyUuid);
         if (accion && fila && accion.dataset.action === 'approve-delete') return resolverSolicitud(fila.dataset.keyUuid, true);
         if (accion && fila && accion.dataset.action === 'reject-delete') return resolverSolicitud(fila.dataset.keyUuid, false);
+        if (accion && fila && accion.dataset.action === 'request-destroy') return solicitarDestruccion(fila.dataset.keyUuid);
+        if (accion && fila && accion.dataset.action === 'approve-destroy') return aprobarDestruccion(fila.dataset.keyUuid);
+        if (accion && fila && accion.dataset.action === 'reject-destroy') return rechazarDestruccion(fila.dataset.keyUuid);
         const viewBtn = event.target.closest('[data-action="view-key"]');
         if (!viewBtn) return;
         const tr = viewBtn.closest('tr');
@@ -657,6 +783,7 @@ document.addEventListener('DOMContentLoaded', () => {
             fillClientSelects();
         }
         keys = await fetchKeys();
+        await cargarDestrucciones();
         renderTable();
     })();
 });

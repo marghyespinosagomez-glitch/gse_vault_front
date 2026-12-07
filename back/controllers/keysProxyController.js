@@ -218,4 +218,25 @@ const keyHistory = async (req, res) => {
     }
 };
 
-module.exports = { createKey, getKeys, viewKey, requestDelete, resolveDelete, keyHistory };
+// ---------- Destruccion de llaves (2 administradores) ----------
+// Reenvia al vault solo los campos que se eligen aqui; el vault revisa todo
+// (que sean dos administradores distintos, los 30 dias y el codigo del correo).
+const alVault = (ruta, campos, mensaje) => async (req, res) => {
+    try {
+        const b = req.body || {};
+        const body = Object.fromEntries(campos.map((c) => [c, b[c]]));
+        const externalToken = crypto.decrypt(req.user.ts);
+        const { status, data } = await externalPost(ruta, body, externalToken);
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || mensaje });
+        return res.status(200).json(data);
+    } catch (error) {
+        console.error(`Error en ${ruta} (proxy):`, error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio de llaves' });
+    }
+};
+const listDestroy = alVault('/destrucciones', [], 'No se pudieron cargar las destrucciones');
+const requestDestroy = alVault('/solicitarDestruccion', ['uuid', 'motivo'], 'No se pudo pedir la destrucción');
+const destroyCode = alVault('/pedirCodigoConfirmacion', [], 'No se pudo enviar el código');
+const resolveDestroy = alVault('/resolverDestruccion', ['uuid', 'aprobar', 'respuesta', 'codigoConfirmacion'], 'No se pudo resolver la destrucción');
+
+module.exports = { createKey, getKeys, viewKey, requestDelete, resolveDelete, keyHistory, listDestroy, requestDestroy, destroyCode, resolveDestroy };

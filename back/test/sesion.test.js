@@ -41,6 +41,9 @@ const vault = http.createServer((req, res) => {
         if (req.url.endsWith('/usuarioEstado')) return responder(200, { message: 'Usuario desactivado: ya no puede ingresar', recibido: body });
         if (req.url.endsWith('/usuarioRol')) return responder(409, { success: false, error: 'No puedes cambiar tu propio estado ni tu tipo de administrador' });
         if (req.url.endsWith('/historialLlave')) return body.uuid === 'k1' ? responder(200, { uuid: 'k1', eventos: [{ accion: 'llave.crear' }] }) : responder(404, { success: false, error: 'El identificador de la llave ingresada no existe' });
+        if (req.url.endsWith('/destrucciones')) return responder(200, { diasAntesDeDestruir: 30, pendientes: [], destruibles: [] });
+        if (req.url.endsWith('/solicitarDestruccion')) return responder(200, { message: 'ok', recibido: body });
+        if (req.url.endsWith('/resolverDestruccion')) return body.uuid === 'kx' ? responder(409, { success: false, error: 'La destrucción la debe aprobar un administrador distinto del que la pidió' }) : responder(200, { message: 'ok', recibido: body });
         if (req.url.endsWith('/cambiarContrasena')) return responder(200, { message: 'ok' });
         if (req.url.endsWith('/restablecerContrasena')) return responder(200, { message: 'ok', idClient: 'u1' });
         responder(404, {});
@@ -276,4 +279,27 @@ test('llave de huella: ver y rotar llegan al vault; cortar solo si es true; el a
     sesiones.leer(visual.split('=')[1]).usuario.visual = true;
     assert.equal((await pedir('GET', '/credenciales/llave-huella?idCliente=c9', { cookie: visual })).status, 200);
     assert.equal((await pedir('POST', '/credenciales/rotar-llave-huella', { cookie: visual, body: { idCliente: 'c9' } })).status, 403);
+});
+
+test('destruir llaves: solo administradores; pasa solo los campos elegidos y los errores del vault; el admin visual solo ve', async () => {
+    const admin = await entrar('admin@x');
+    assert.equal((await pedir('GET', '/keys/destrucciones', { cookie: admin })).body.diasAntesDeDestruir, 30);
+    const p = await pedir('POST', '/keys/destruccion/solicitar', { cookie: admin, body: { uuid: 'k1', motivo: 'm', extra: 'x' } });
+    assert.deepEqual(p.body.recibido, { uuid: 'k1', motivo: 'm' });
+    assert.equal((await pedir('POST', '/keys/destruccion/codigo', { cookie: admin, body: {} })).status, 200);
+    const r = await pedir('POST', '/keys/destruccion/resolver', { cookie: admin, body: { uuid: 'k1', aprobar: true, respuesta: 'ok', codigoConfirmacion: '123456', otro: 1 } });
+    assert.deepEqual(r.body.recibido, { uuid: 'k1', aprobar: true, respuesta: 'ok', codigoConfirmacion: '123456' });
+    const mal = await pedir('POST', '/keys/destruccion/resolver', { cookie: admin, body: { uuid: 'kx', aprobar: true } });
+    assert.equal(mal.status, 409);
+    assert.equal(mal.body.message, 'La destrucción la debe aprobar un administrador distinto del que la pidió');
+
+    const cliente = await entrar('ana@x');
+    for (const [m, ruta] of [['GET', '/keys/destrucciones'], ['POST', '/keys/destruccion/solicitar'], ['POST', '/keys/destruccion/resolver']])
+        assert.equal((await pedir(m, ruta, { cookie: cliente, body: m === 'POST' ? { uuid: 'k1' } : undefined })).status, 403, ruta);
+
+    const visual = await entrar('admin-visual@x');
+    sesiones.leer(visual.split('=')[1]).usuario.visual = true;
+    assert.equal((await pedir('GET', '/keys/destrucciones', { cookie: visual })).status, 200);
+    for (const ruta of ['/keys/destruccion/solicitar', '/keys/destruccion/codigo', '/keys/destruccion/resolver'])
+        assert.equal((await pedir('POST', ruta, { cookie: visual, body: { uuid: 'k1' } })).status, 403, ruta);
 });
