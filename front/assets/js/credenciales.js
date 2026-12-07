@@ -165,10 +165,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 showAlert(alerta, 'Escribe un nombre para la credencial.');
                 return;
             }
+            // Crear una credencial pide confirmar que eres tu (codigo del correo o passkey)
+            const codigoConfirmacion = await confirmarIdentidad({ mensaje: 'La credencial da acceso a la API del vault: confirma que eres tú para crearla.' });
+            if (!codigoConfirmacion) return;
             boton.disabled = true;
             boton.textContent = 'Creando...';
             try {
-                const data = await apiFetch('/credenciales', { method: 'POST', body: JSON.stringify({ idCliente: empresaActual(), nombre, ips }) });
+                const data = await apiFetch('/credenciales', { method: 'POST', body: JSON.stringify({ idCliente: empresaActual(), nombre, ips, codigoConfirmacion }) });
                 cerrar();
                 mostrarSecreto(data.credencial, data.secreto);
                 cargar();
@@ -290,8 +293,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 boton: 'Rotar'
             });
         if (!ok) return;
+        // Rotar y cortar pide confirmar que eres tu (codigo del correo o passkey)
+        let codigoConfirmacion;
+        if (cortar) {
+            codigoConfirmacion = await confirmarIdentidad();
+            if (!codigoConfirmacion) return;
+        }
         try {
-            const data = await apiFetch('/credenciales/rotar-llave-huella', { method: 'POST', body: JSON.stringify({ idCliente, cortar }) });
+            const data = await apiFetch('/credenciales/rotar-llave-huella', { method: 'POST', body: JSON.stringify({ idCliente, cortar, codigoConfirmacion }) });
             showResultModal(data.mensaje || 'Llave rotada', 'success', 'Llave de huella');
         } catch (error) {
             showResultModal(error.message, 'danger', 'No se pudo rotar');

@@ -253,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // ---------- Guardar: resumen -> codigo del correo -> guardar ----------
+    // ---------- Guardar: resumen -> codigo del correo (o passkey) -> guardar ----------
     document.getElementById('btn-guardar').addEventListener('click', () => {
         if (!cambios.size || invalidos.size) return;
         const lista = [...cambios.entries()];
@@ -272,6 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <p class="form-hint">Todos los servidores del vault toman la configuración nueva en unos segundos.</p>
                 <div class="alert"></div>
                 <div class="paso-enviar">
+                    ${pkSoportado() && Number((getStoredUser() || {}).passkeys) > 0 ? '<button type="button" class="btn btn-primary" data-action="passkey">Confirmar con mi passkey</button>' : ''}
                     <button type="button" class="btn btn-primary" data-action="enviar">Enviar código a mi correo</button>
                 </div>
                 <div class="paso-codigo" style="display: none;">
@@ -315,13 +316,8 @@ document.addEventListener('DOMContentLoaded', () => {
         inputCodigo.addEventListener('input', () => { inputCodigo.value = inputCodigo.value.replace(/\D/g, '').slice(0, 6); });
         inputCodigo.addEventListener('keydown', (e) => { if (e.key === 'Enter') btnGuardar.click(); });
 
-        btnGuardar.addEventListener('click', async () => {
-            hideAlert(alerta);
-            const codigo = inputCodigo.value.trim();
-            if (!/^\d{6}$/.test(codigo)) {
-                showAlert(alerta, 'Escribe el código de 6 dígitos.');
-                return;
-            }
+        // Guarda con el codigo del correo o con el comprobante de la passkey
+        async function guardar(codigo) {
             btnGuardar.disabled = true;
             btnGuardar.textContent = 'Guardando...';
             try {
@@ -333,6 +329,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 showAlert(alerta, error.message);
                 btnGuardar.disabled = false;
                 btnGuardar.textContent = 'Confirmar y guardar';
+            }
+        }
+        btnGuardar.addEventListener('click', () => {
+            hideAlert(alerta);
+            const codigo = inputCodigo.value.trim();
+            if (!/^\d{6}$/.test(codigo)) {
+                showAlert(alerta, 'Escribe el código de 6 dígitos.');
+                return;
+            }
+            guardar(codigo);
+        });
+        const btnPasskey = overlay.querySelector('[data-action="passkey"]');
+        if (btnPasskey) btnPasskey.addEventListener('click', async () => {
+            hideAlert(alerta);
+            btnPasskey.disabled = true;
+            try {
+                const { opciones } = await apiFetch('/confirmacion/passkey/opciones', { method: 'POST', body: '{}' });
+                const respuesta = await pkObtener(opciones);
+                const { codigoConfirmacion } = await apiFetch('/confirmacion/passkey', { method: 'POST', body: JSON.stringify({ respuesta }) });
+                await guardar(codigoConfirmacion);
+            } catch (error) {
+                showAlert(alerta, error.message);
+            } finally {
+                btnPasskey.disabled = false;
             }
         });
         document.body.appendChild(overlay);

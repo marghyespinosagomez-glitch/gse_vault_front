@@ -202,6 +202,33 @@ const reenviarCodigo = async (req, res) => {
     }
 };
 
+// POST /login/passkey/opciones { email }: reto para entrar con passkey
+const loginPasskeyOpciones = async (req, res) => {
+    try {
+        const email = typeof (req.body || {}).email === 'string' ? req.body.email.trim() : '';
+        if (!email) return res.status(400).json({ message: 'Ingresa tu correo' });
+        const { status, data } = await alVault('/passkeyOpcionesIngreso', { email });
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || 'No se pudo iniciar el ingreso con passkey' });
+        return res.status(200).json({ reto: data.reto, opciones: data.opciones });
+    } catch (error) {
+        console.error('Error en loginPasskeyOpciones:', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
+    }
+};
+
+// POST /login/passkey { reto, respuesta }: si el vault la acepta, se abre la sesion
+const loginPasskey = async (req, res) => {
+    try {
+        const { reto, respuesta } = req.body || {};
+        const { status, data } = await alVault('/passkeyIngreso', { reto, respuesta });
+        if (status >= 400) return res.status(status).json({ message: data.error || data.message || 'No se pudo verificar la passkey' });
+        return responderConSesion(res, data, data.email);
+    } catch (error) {
+        console.error('Error en loginPasskey:', error.message);
+        return res.status(502).json({ message: 'No se pudo conectar con el servicio, intenta de nuevo' });
+    }
+};
+
 // POST /logout: anula la sesion en el servidor (no solo en el navegador)
 const logout = (req, res) => {
     sesiones.cerrar(sesiones.idDeCookie(req));
@@ -209,4 +236,4 @@ const logout = (req, res) => {
     return res.status(200).json({ message: 'Sesion cerrada' });
 };
 
-module.exports = { login, loginCodigo, reenviarCodigo, logout, olvide, restablecer, cambiarContrasena };
+module.exports = { login, loginCodigo, reenviarCodigo, loginPasskeyOpciones, loginPasskey, logout, olvide, restablecer, cambiarContrasena };

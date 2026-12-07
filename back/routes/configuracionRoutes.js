@@ -44,7 +44,7 @@ router.get('/', authMiddleware, soloSuperusuario, (req, res) => alVault(req, res
 // POST /configuracion/codigo -> envia el codigo de confirmacion al correo
 router.post('/codigo', authMiddleware, soloSuperusuario, (req, res) => alVault(req, res, '/pedirCodigoConfirmacion', {}));
 
-// POST /configuracion { cambios: { "serv.time_token": 8, ... }, codigo: "123456" }
+// POST /configuracion { cambios: { "serv.time_token": 8, ... }, codigo: "123456" o "pkc_..." }
 router.post('/', authMiddleware, soloSuperusuario, (req, res) => {
     const { cambios, codigo } = req.body || {};
     if (!cambios || typeof cambios !== 'object' || Array.isArray(cambios) || !Object.keys(cambios).length) {
@@ -52,7 +52,8 @@ router.post('/', authMiddleware, soloSuperusuario, (req, res) => {
     }
     const malos = Object.entries(cambios).filter(([ruta, v]) => !rutaPermitida(ruta) || ruta === 'codigoConfirmacion' || !valorPermitido(v));
     if (malos.length) return res.status(400).json({ message: `Cambios no válidos: ${malos.map(([r]) => r).join(', ')}` });
-    if (typeof codigo !== 'string' || !/^\d{6}$/.test(codigo.trim())) {
+    // El codigo del correo (6 digitos) o el comprobante de la passkey (pkc_...)
+    if (typeof codigo !== 'string' || !/^(\d{6}|pkc_[A-Za-z0-9_-]{43})$/.test(codigo.trim())) {
         return res.status(400).json({ message: 'Escribe el código de 6 dígitos que llegó a tu correo' });
     }
     return alVault(req, res, '/changeConfig', { ...cambios, codigoConfirmacion: codigo.trim() });

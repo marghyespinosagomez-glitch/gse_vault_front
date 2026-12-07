@@ -133,12 +133,12 @@ const updateClients = async (req, res) => {
 const RUTAS_USUARIO = { estado: '/usuarioEstado', rol: '/usuarioRol', enlace: '/usuarioEnlace', desbloquear: '/usuarioDesbloquear' };
 const accionUsuario = (accion) => async (req, res) => {
     try {
-        const { uuid, activo, visual } = req.body || {};
+        const { uuid, activo, visual, codigoConfirmacion } = req.body || {};
         const externalToken = crypto.decrypt(req.user.ts);
         const response = await fetch(`${EXTERNAL_CLIENTS_BASE_URL}${RUTAS_USUARIO[accion]}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'token-gse': externalToken },
-            body: JSON.stringify({ uuid, activo, visual })
+            body: JSON.stringify({ uuid, activo, visual, codigoConfirmacion })
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) return res.status(response.status).json({ message: data.error || data.message || 'No se pudo completar la accion' });

@@ -44,6 +44,14 @@ const vault = http.createServer((req, res) => {
         if (req.url.endsWith('/destrucciones')) return responder(200, { diasAntesDeDestruir: 30, pendientes: [], destruibles: [] });
         if (req.url.endsWith('/solicitarDestruccion')) return responder(200, { message: 'ok', recibido: body });
         if (req.url.endsWith('/resolverDestruccion')) return body.uuid === 'kx' ? responder(409, { success: false, error: 'La destrucción la debe aprobar un administrador distinto del que la pidió' }) : responder(200, { message: 'ok', recibido: body });
+        if (req.url.endsWith('/passkeyOpcionesIngreso')) return responder(200, { reto: 'P'.repeat(43), opciones: { challenge: 'abc', allowCredentials: [] }, interno: 'no-sale' });
+        if (req.url.endsWith('/passkeyIngreso')) {
+            if (body.reto !== 'P'.repeat(43) || !body.respuesta || body.respuesta.id !== 'cred1') return responder(401, { success: false, error: 'No se pudo verificar la passkey' });
+            return responder(200, { uuid: 'u4', email: 'pk@x', rol: 'admin', nameApp: 'Pk', passkeys: 1, tokenSession: 'gseVault|token-pk' });
+        }
+        if (req.url.endsWith('/logic/passkeys')) return responder(200, { passkeys: [{ id: 'cred1', nombre: 'Equipo' }] });
+        if (req.url.endsWith('/passkeyRegistrar')) return responder(200, { message: 'ok', recibido: body });
+        if (req.url.endsWith('/passkeyConfirmar')) return responder(200, { codigoConfirmacion: 'pkc_' + 'c'.repeat(43), recibido: body });
         if (req.url.endsWith('/cambiarContrasena')) return responder(200, { message: 'ok' });
         if (req.url.endsWith('/restablecerContrasena')) return responder(200, { message: 'ok', idClient: 'u1' });
         responder(404, {});
@@ -302,4 +310,39 @@ test('destruir llaves: solo administradores; pasa solo los campos elegidos y los
     assert.equal((await pedir('GET', '/keys/destrucciones', { cookie: visual })).status, 200);
     for (const ruta of ['/keys/destruccion/solicitar', '/keys/destruccion/codigo', '/keys/destruccion/resolver'])
         assert.equal((await pedir('POST', ruta, { cookie: visual, body: { uuid: 'k1' } })).status, 403, ruta);
+});
+
+test('entrar con passkey: abre la sesion con cookie; si el vault la rechaza, 401 sin cookie', async () => {
+    const o = await pedir('POST', '/login/passkey/opciones', { body: { email: 'pk@x' } });
+    assert.equal(o.status, 200);
+    assert.deepEqual(Object.keys(o.body).sort(), ['opciones', 'reto']);
+    const malo = await pedir('POST', '/login/passkey', { body: { reto: o.body.reto, respuesta: { id: 'otra' } } });
+    assert.equal(malo.status, 401);
+    assert.equal(malo.setCookie, null);
+    const r = await pedir('POST', '/login/passkey', { body: { reto: o.body.reto, respuesta: { id: 'cred1' } } });
+    assert.equal(r.status, 200);
+    assert.match(r.setCookie, /HttpOnly/i);
+    assert.ok(!JSON.stringify(r.body).includes('token-pk'));
+    assert.equal(r.body.user.passkeys, 1);
+    const cookie = cookieDe(r.setCookie);
+    assert.equal((await pedir('GET', '/passkeys', { cookie })).body.passkeys.length, 1);
+    assert.equal(llamadas.at(-1).token, 'gseVault|token-pk');
+});
+
+test('passkeys y confirmacion: requieren sesion y pasan solo los campos elegidos', async () => {
+    assert.equal((await pedir('GET', '/passkeys')).status, 401);
+    const cookie = await entrar('cli@x');
+    const reg = await pedir('POST', '/passkeys/registrar', { cookie, body: { respuesta: { id: 'x' }, nombre: 'N', codigoConfirmacion: '123456', extra: 1 } });
+    assert.deepEqual(reg.body.recibido, { respuesta: { id: 'x' }, nombre: 'N', codigoConfirmacion: '123456' });
+    const c = await pedir('POST', '/confirmacion/passkey', { cookie, body: { respuesta: { id: 'x' } } });
+    assert.match(c.body.codigoConfirmacion, /^pkc_/);
+    // El comprobante sirve en la configuracion y llega a las credenciales
+    const sup = await entrar('super@x');
+    const conf = await pedir('POST', '/configuracion', { cookie: sup, body: { cambios: { 'serv.time_token': 8 }, codigo: c.body.codigoConfirmacion } });
+    assert.equal(conf.body.recibido.codigoConfirmacion, c.body.codigoConfirmacion);
+    const adm = await entrar('admin@x');
+    const cred = await pedir('POST', '/credenciales', { cookie: adm, body: { idCliente: 'c1', nombre: 'B', codigoConfirmacion: '654321' } });
+    assert.equal(cred.body.recibido.codigoConfirmacion, '654321');
+    const rot = await pedir('POST', '/credenciales/rotar-llave-huella', { cookie: adm, body: { idCliente: 'c1', cortar: true, codigoConfirmacion: '654321' } });
+    assert.equal(rot.body.recibido.codigoConfirmacion, '654321');
 });

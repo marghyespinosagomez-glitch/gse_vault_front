@@ -201,33 +201,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const motivo = (key.destruccion && key.destruccion.motivo) || '';
         const respuesta = await pedirTexto({
             titulo: 'Aprobar la destrucción',
-            mensaje: 'La llave se borrará para siempre y lo que se cifró con ella ya no se podrá abrir. Te enviaremos un código al correo para confirmar.'
+            mensaje: 'La llave se borrará para siempre y lo que se cifró con ella ya no se podrá abrir.'
                 + (motivo ? ` Motivo: "${motivo}"` : ''),
             etiqueta: 'Comentario (opcional)',
             obligatorio: false,
-            boton: 'Enviarme el código',
+            boton: 'Continuar',
             claseBoton: 'btn-danger'
         });
         if (respuesta === null) return;
-        try {
-            await apiFetch('/keys/destruccion/codigo', { method: 'POST', body: '{}' });
-        } catch (error) {
-            showResultModal(`No se pudo enviar el código: ${error.message}`, 'danger', 'Error');
-            return;
-        }
-        const codigo = await pedirTexto({
-            titulo: 'Confirmar la destrucción',
-            mensaje: 'Escribe el código de 6 dígitos que te llegó al correo.',
-            etiqueta: 'Código',
-            obligatorio: true,
-            boton: 'Destruir la llave',
-            claseBoton: 'btn-danger'
-        });
-        if (codigo === null) return;
+        // Codigo del correo o passkey
+        const codigo = await confirmarIdentidad({ titulo: 'Confirmar la destrucción', mensaje: 'Confirma que eres tú para destruir la llave.' });
+        if (!codigo) return;
         try {
             await apiFetch('/keys/destruccion/resolver', {
                 method: 'POST',
-                body: JSON.stringify({ uuid: keyUuid, aprobar: true, respuesta, codigoConfirmacion: codigo.replace(/\s+/g, '') })
+                body: JSON.stringify({ uuid: keyUuid, aprobar: true, respuesta, codigoConfirmacion: codigo })
             });
             await recargarLlaves();
             showResultModal('La llave fue destruida.', 'success', 'Llave destruida');

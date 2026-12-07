@@ -30,11 +30,11 @@ const texto = (v, max) => (typeof v === 'string' ? v.slice(0, max) : undefined);
 // GET /credenciales?idCliente=...
 router.get('/', authMiddleware, (req, res) => alVault(req, res, '/credenciales', { idCliente: texto(req.query.idCliente, 100) }));
 
-// POST /credenciales { idCliente, nombre, ips }
+// POST /credenciales { idCliente, nombre, ips, codigoConfirmacion }
 router.post('/', authMiddleware, authMiddleware.requireEditPermission, (req, res) => {
     const b = req.body || {};
     const ips = Array.isArray(b.ips) ? b.ips.filter((x) => typeof x === 'string').slice(0, 50) : texto(b.ips, 2000);
-    return alVault(req, res, '/credencialCrear', { idCliente: texto(b.idCliente, 100), nombre: texto(b.nombre, 100), ips });
+    return alVault(req, res, '/credencialCrear', { idCliente: texto(b.idCliente, 100), nombre: texto(b.nombre, 100), ips, codigoConfirmacion: texto(b.codigoConfirmacion, 100) });
 });
 
 // POST /credenciales/revocar { idCredencial }
@@ -45,10 +45,10 @@ router.post('/revocar', authMiddleware, authMiddleware.requireEditPermission, (r
 // GET /credenciales/llave-huella?idCliente=...
 router.get('/llave-huella', authMiddleware, (req, res) => alVault(req, res, '/llaveHuella', { idCliente: texto(req.query.idCliente, 100) }));
 
-// POST /credenciales/rotar-llave-huella { idCliente, cortar }
+// POST /credenciales/rotar-llave-huella { idCliente, cortar, codigoConfirmacion (si cortar) }
 router.post('/rotar-llave-huella', authMiddleware, authMiddleware.requireEditPermission, (req, res) => {
     const b = req.body || {};
-    return alVault(req, res, '/rotarLlaveHuella', { idCliente: texto(b.idCliente, 100), cortar: b.cortar === true });
+    return alVault(req, res, '/rotarLlaveHuella', { idCliente: texto(b.idCliente, 100), cortar: b.cortar === true, codigoConfirmacion: texto(b.codigoConfirmacion, 100) });
 });
 
 module.exports = router;

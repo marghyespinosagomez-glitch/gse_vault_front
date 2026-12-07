@@ -8,6 +8,7 @@ const keysRoutes = require('./routes/keysRoutes');
 const auditoriaRoutes = require('./routes/auditoriaRoutes');
 const configuracionRoutes = require('./routes/configuracionRoutes');
 const credencialesRoutes = require('./routes/credencialesRoutes');
+const passkeysRoutes = require('./routes/passkeysRoutes');
 
 function crearApp() {
     const app = express();
@@ -41,6 +42,7 @@ function crearApp() {
     app.use('/auditoria', auditoriaRoutes);
     app.use('/configuracion', configuracionRoutes);
     app.use('/credenciales', credencialesRoutes);
+    app.use('/', passkeysRoutes);
 
     app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
 

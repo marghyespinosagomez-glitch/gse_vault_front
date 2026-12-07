@@ -85,6 +85,32 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // Entrar con passkey: solo el correo; la passkey reemplaza la contraseña y el codigo
+    const btnPasskey = document.getElementById('btn-passkey');
+    if (!pkSoportado()) btnPasskey.style.display = 'none';
+    btnPasskey.addEventListener('click', async () => {
+        hideAlert(alertBox);
+        const email = document.getElementById('email').value.trim();
+        if (!email) {
+            showAlert(alertBox, 'Escribe tu correo y vuelve a pulsar "Entrar con passkey"');
+            document.getElementById('email').focus();
+            return;
+        }
+        btnPasskey.disabled = true;
+        btnPasskey.textContent = 'Esperando la passkey...';
+        try {
+            const { reto: retoPasskey, opciones } = await apiFetch('/login/passkey/opciones', { method: 'POST', body: JSON.stringify({ email }) });
+            const respuesta = await pkObtener(opciones);
+            const data = await apiFetch('/login/passkey', { method: 'POST', body: JSON.stringify({ reto: retoPasskey, respuesta }) });
+            entrar(data.user);
+        } catch (error) {
+            showAlert(alertBox, error.message);
+        } finally {
+            btnPasskey.disabled = false;
+            btnPasskey.textContent = 'Entrar con passkey';
+        }
+    });
+
     codigoForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         hideAlert(alertBox);

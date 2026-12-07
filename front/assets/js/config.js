@@ -389,8 +389,15 @@ const accionUsuario = async (accion, u) => {
     const a = acciones[accion];
     if (!a) return null;
     if (a.confirmar && !(await confirmar(a.confirmar))) return null;
+    // Cambiar el tipo de administrador pide confirmar que eres tu (codigo del correo o passkey)
+    let extra = {};
+    if (a.ruta === '/clients/rol') {
+        const codigoConfirmacion = await confirmarIdentidad();
+        if (!codigoConfirmacion) return null;
+        extra = { codigoConfirmacion };
+    }
     try {
-        const data = await apiFetch(a.ruta, { method: 'POST', body: JSON.stringify({ uuid: u.uuid, ...a.cuerpo }) });
+        const data = await apiFetch(a.ruta, { method: 'POST', body: JSON.stringify({ uuid: u.uuid, ...a.cuerpo, ...extra }) });
         showResultModal(data.message || 'Listo', 'success', 'Usuario actualizado');
         return a.cambios;
     } catch (error) {
