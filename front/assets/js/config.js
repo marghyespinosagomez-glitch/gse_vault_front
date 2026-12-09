@@ -1,6 +1,11 @@
 // Configuracion y helpers compartidos por las paginas del frontend
 
-const API_BASE_URL = 'http://localhost:3000';
+// En el equipo de desarrollo el back corre aparte (puerto 3000). En el servidor,
+// nginx sirve estas paginas y pasa /api/ al back por la misma direccion
+// (ver docs/DESPLIEGUE.md del vault, paso 6).
+const API_BASE_URL = ['localhost', '127.0.0.1'].includes(location.hostname)
+    ? `http://${location.hostname}:3000`
+    : '/api';
 
 // Alta de clientes: pasa por el proxy de nuestro backend (POST /clients/create)
 // porque el servicio externo real (127.0.0.1:3073/logic/createClient) no tiene CORS habilitado.

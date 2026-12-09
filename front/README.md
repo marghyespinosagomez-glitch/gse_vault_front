@@ -19,7 +19,7 @@ front/
 
 ## Cómo correrlo
 
-1. Asegúrate de que el backend (`../back`) esté corriendo en `http://localhost:3000` (o ajusta `API_BASE_URL` en `assets/js/config.js`).
+1. Asegúrate de que el backend (`../back`) esté corriendo en `http://localhost:3000`. En `localhost` las páginas lo buscan ahí; en el servidor lo buscan en `/api/` (nginx, ver `docs/DESPLIEGUE.md` del vault).
 2. Levanta el front con el servidor estático incluido (Node puro, sin dependencias):
 
    ```bash
