@@ -278,6 +278,21 @@ document.addEventListener('DOMContentLoaded', () => {
         Auditoría`;
     nav.appendChild(enlace);
 
+    // "Estado": salud de los servicios, actividad y alertas (administradores)
+    if (!document.getElementById('nav-estado')) {
+        const estado = document.createElement('a');
+        estado.href = './estado.html';
+        estado.id = 'nav-estado';
+        estado.className = 'sidebar-link' + (location.pathname.endsWith('/estado.html') ? ' active' : '');
+        estado.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        Estado`;
+        nav.appendChild(estado);
+    }
+
     // "Configuracion", solo para el superusuario
     if (usuario.superusuario !== true || document.getElementById('nav-configuracion')) return;
     const config = document.createElement('a');

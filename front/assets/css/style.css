@@ -1353,3 +1353,12 @@ textarea.form-control {
     resize: vertical;
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 }
+
+/* ---------- Pagina "Estado" ---------- */
+.estado-titulo { margin: 0; font-size: 20px; }
+.estado-subtitulo { margin: 24px 0 10px 0; font-size: 16px; }
+.estado-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.estado-servicio { background: #fff; border: 1px solid #e3e8ef; border-left: 4px solid #2e7d32; border-radius: 8px; padding: 12px 14px; }
+.estado-servicio.falla { border-left-color: #c62828; }
+.estado-servicio strong { display: block; margin-bottom: 4px; }
+.estado-servicio .text-muted { font-size: 12px; word-break: break-word; }

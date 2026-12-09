@@ -52,6 +52,7 @@ const vault = http.createServer((req, res) => {
         if (req.url.endsWith('/logic/passkeys')) return responder(200, { passkeys: [{ id: 'cred1', nombre: 'Equipo' }] });
         if (req.url.endsWith('/passkeyRegistrar')) return responder(200, { message: 'ok', recibido: body });
         if (req.url.endsWith('/passkeyConfirmar')) return responder(200, { codigoConfirmacion: 'pkc_' + 'c'.repeat(43), recibido: body });
+        if (req.url.endsWith('/logic/estado')) return responder(200, { servidor: { nombre: 'srv' }, dependencias: {}, alertas: { reglas: [], servicios: [] }, metricas: [] });
         if (req.url.endsWith('/cambiarContrasena')) return responder(200, { message: 'ok' });
         if (req.url.endsWith('/restablecerContrasena')) return responder(200, { message: 'ok', idClient: 'u1' });
         responder(404, {});
@@ -345,4 +346,13 @@ test('passkeys y confirmacion: requieren sesion y pasan solo los campos elegidos
     assert.equal(cred.body.recibido.codigoConfirmacion, '654321');
     const rot = await pedir('POST', '/credenciales/rotar-llave-huella', { cookie: adm, body: { idCliente: 'c1', cortar: true, codigoConfirmacion: '654321' } });
     assert.equal(rot.body.recibido.codigoConfirmacion, '654321');
+});
+
+test('estado: solo administradores ven el panel', async () => {
+    assert.equal((await pedir('GET', '/auditoria/estado')).status, 401);
+    assert.equal((await pedir('GET', '/auditoria/estado', { cookie: await entrar('cli@x') })).status, 403);
+    const r = await pedir('GET', '/auditoria/estado', { cookie: await entrar('admin@x') });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.servidor.nombre, 'srv');
+    assert.equal(llamadas.at(-1).ruta, '/logic/estado');
 });

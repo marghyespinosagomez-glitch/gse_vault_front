@@ -36,6 +36,9 @@ router.get('/', authMiddleware, soloAdministradores, (req, res) => {
     return alVault(req, res, '/auditoria', filtros);
 });
 
+// GET /auditoria/estado: panel "Estado" (salud de los servicios, metricas y alertas)
+router.get('/estado', authMiddleware, soloAdministradores, (req, res) => alVault(req, res, '/estado', {}));
+
 // POST /auditoria/verificar
 router.post('/verificar', authMiddleware, soloAdministradores, (req, res) => alVault(req, res, '/verificarAuditoria', {}));
 

@@ -24,6 +24,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const ACCIONES = {
         'sesion.ingresar': 'Inicio de sesión (contraseña)',
         'sesion.codigo': 'Inicio de sesión (código)',
+        'sesion.passkey': 'Inicio de sesión (passkey)',
+        'passkey.registrar': 'Registró una passkey',
+        'passkey.quitar': 'Quitó una passkey',
+        'passkey.confirmar': 'Confirmó con passkey',
+        'alerta.enviar': 'Alerta enviada por correo',
         'sesion.reenviarCodigo': 'Reenvío del código de ingreso',
         'contrasena.olvide': 'Pidió restablecer contraseña',
         'contrasena.restablecer': 'Restableció la contraseña',
